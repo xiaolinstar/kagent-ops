@@ -30,3 +30,6 @@ llm-secret.yaml
 # Local CLI binaries (download from GitHub Releases)
 kagent-darwin-arm64
 kagent-linux-*
+
+# Downloaded, versioned Helm artifacts
+artifacts/helm/

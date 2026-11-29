@@ -1,24 +1,23 @@
 # k3s 镜像加速示例。安装到：/etc/rancher/k3s/registries.yaml
 # 然后：sudo systemctl restart k3s
 #
-# 说明：
+# 模式：Mirror 优先（docs/image-pull-architecture.md）· 仅通道 A
+# - mirrors 的键是清单里的上游 hostname；endpoint 才是国内源。
 # - 只影响 kubelet/containerd 拉 Pod 镜像（pause、postgres、rustfs、控制面等）。
-# - 不影响 atelet 自己的 Image cache；ADK 运行时镜像请在 Harness 里写可达的 registry
-#   （见 deploy/cloud/harness.yaml 使用 ghcr.nju.edu.cn）。
-# - 不影响 helm oci://ghcr.io/... Chart；Chart 请用仓库内 kagent-*.tgz 或代理。
+# - 不影响 atelet Image cache（通道 B）；ADK 见 kagent-config/crds/harness.yaml。
+# - 不影响 Helm OCI（通道 C）；安装器 repository 用南大，artifacts/helm 仅离线缓存。
 
 mirrors:
   docker.io:
     endpoint:
-      - "https://docker.m.daocloud.io"
       - "https://docker.1ms.run"
+      - "https://docker.m.daocloud.io"
   registry.k8s.io:
     endpoint:
       - "https://k8s.m.daocloud.io"
   ghcr.io:
     endpoint:
       - "https://ghcr.nju.edu.cn"
-      - "https://ghcr.m.daocloud.io"
   # agentgateway 暂无可靠国内镜像时，可保留直连或自行加速
   cr.agentgateway.dev:
     endpoint:

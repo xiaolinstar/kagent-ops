@@ -24,4 +24,4 @@ kubectl --context "$context" wait --for=delete pod -n kagent --all --timeout=90s
 kubectl --context "$context" wait --for=delete pod -n ate-system -l app.kubernetes.io/name=rustfs --timeout=90s
 docker stop --timeout 45 "$node"
 echo 'kind-kagent stopped; node filesystem, volumes, Secrets and conversations retained.'
-echo 'Resume with ./scripts/local-up.sh'
+echo 'Resume with: just local-up'

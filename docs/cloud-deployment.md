@@ -16,12 +16,14 @@ kubectl get storageclass; kubectl get runtimeclass
 
 ## 1. 镜像加速（环境层）
 
+本仓与本地相同，采用 **Mirror 优先**（见 [image-pull-architecture.md](image-pull-architecture.md)）：路径 A 清单保留 `docker.io` / `ghcr.io`，由 k3s `registries.yaml` 转发。
+
 ```bash
 sudo cp deploy/cloud/registries.yaml.example /etc/rancher/k3s/registries.yaml
 sudo systemctl restart k3s
 ```
 
-这只覆盖 **containerd（路径 A）**。Harness 已指向南大源；装起 Substrate 后务必：
+这只覆盖 **containerd（通道 A）**。通道 B（Harness ADK）与通道 C（Helm OCI）不读该文件。装起 Substrate 后务必：
 
 ```bash
 kubectl -n ate-system set env daemonset/atelet GODEBUG=http2client=0
@@ -29,7 +31,7 @@ kubectl -n ate-system rollout status daemonset/atelet --timeout=180s
 # 日志 label：app=atelet
 ```
 
-`cr.agentgateway.dev` 等无镜像时用 `ctr` 预热。Helm 优先 `./kagent-1.0.0-alpha13.tgz`。
+`cr.agentgateway.dev` 等无镜像时用 `ctr` 预热（仅通道 A）。Helm（通道 C）以安装器南大 OCI 网络为主；`artifacts/helm` 仅离线/缓存。
 
 ## 2. Secret
 
@@ -45,16 +47,17 @@ kubectl --context "$KAGENT_CONTEXT" -n kagent create secret generic kagent-deeps
 
 ## 3. 安装
 
-推荐脚本（Linux）：
+推荐（Linux，需已安装 `just`）：
 
 ```bash
-./scripts/cloud-install.sh "$KAGENT_CONTEXT"
+just cloud-install "$KAGENT_CONTEXT"
 ```
 
 手装要点：共用 `kagent-install-config.yaml`；若 CLI `install` 与手建 Secret 冲突，**勿删 Secret**，改用：
 
 ```bash
-helm upgrade --install kagent ./kagent-1.0.0-alpha13.tgz -n kagent \
+helm upgrade --install kagent oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent \
+  --version 1.0.0-alpha13 -n kagent \
   --reset-values -f kagent-config/helm/values.yaml --wait --timeout 15m
 # Helm 4 再加：--server-side=false
 
@@ -82,3 +85,7 @@ SSH 隧道后本机打开；**勿公网暴露**（insecure）。
 | `ate-system` | Substrate / atelet / rustfs |
 | `podcertificate-controller-system` | 证书 |
 | `kube-system` | k3s 系统组件 |
+
+## 下载源与迁移准备
+
+Helm OCI 地址已统一到共享安装器配置中的南京大学源，详见 [下载源检查](download-sources.md)。迁移前可运行 `just cache-charts` 并单独复制 `artifacts/helm`（离线/弱网兜底；在线以南大 OCI 为主）。安装器首次初始化仍会下载依赖。Prometheus Chart 本次下载超时，后续部署可观测性时须先准备固定版本发布包及其容器镜像。

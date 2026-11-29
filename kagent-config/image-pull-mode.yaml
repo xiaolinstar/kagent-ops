@@ -1,0 +1,10 @@
+# 本仓镜像拉取模式声明。规范见 docs/image-pull-architecture.md
+# 变更模式前必须同步：docs/image-pull-architecture.md、just check-mode、业务清单与节点配置。
+mode: mirror
+exceptions:
+  helmOciRepository: ghcr.nju.edu.cn
+  harnessAdkRegistry: ghcr.nju.edu.cn
+pathAForbiddenHostnames:
+  - ghcr.nju.edu.cn
+  - docker.1ms.run
+  - docker.m.daocloud.io

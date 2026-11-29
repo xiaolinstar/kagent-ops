@@ -1,5 +1,8 @@
 # Kind 节点镜像加速配置
 
+> **模式：** Mirror 优先 · **通道：** A（containerd）· **环境：** 本地 kind  
+> 架构与禁止混用规则见 [image-pull-architecture.md](image-pull-architecture.md)。本文只保留操作步骤。
+
 ## 背景
 
 Kind 集群创建时会在节点内自动部署一个 registry mirror（`kind-registry-mirror`），并在 containerd 中写入 `_default` 通配规则，将所有 registry 请求转发到本地代理 `registry-mirror:1273`。

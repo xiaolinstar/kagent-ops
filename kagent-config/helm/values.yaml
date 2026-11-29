@@ -1,10 +1,13 @@
 # kagent Helm Values 配置
 # 文档: https://www.kagent.dev/docs/kagent/resources/helm
 #
-# helm upgrade --install kagent-crds oci://ghcr.io/kagent-dev/kagent/helm/kagent-crds \
+# Chart 拉取（通道 C）用南大 OCI，见 kagent-install-config.yaml / Justfile。
+# 本文件镜像字段保持上游 hostname（Mirror 路径 A），见 docs/image-pull-architecture.md
+#
+# helm upgrade --install kagent-crds oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent-crds \
 #   -n kagent --create-namespace --version 1.0.0-alpha13
 #
-# helm upgrade --install kagent oci://ghcr.io/kagent-dev/kagent/helm/kagent \
+# helm upgrade --install kagent oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent \
 #   -n kagent --version 1.0.0-alpha13 --values kagent-config/helm/values.yaml
 
 fullnameOverride: kagent

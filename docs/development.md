@@ -1,12 +1,12 @@
 # 本地部署与验证
 
-本项目以配置为主，统一入口为根目录 `scripts/local-up.sh`。基线和调用方法见 README.md。
+本项目以配置为主，统一入口为根目录 `Justfile`（`just local-up`）。基线和调用方法见 README.md。
 
 ```bash
 ./kagent-darwin-arm64 --config kagent-install-config.yaml config validate
 helm template kagent ./kagent-1.0.0-alpha13.tgz -n kagent -f kagent-config/helm/values.yaml > /tmp/kagent-rendered.yaml
 kubectl --context kind-kagent apply --dry-run=server -f kagent-config/crds/
-./scripts/local-up.sh
+just local-up
 ./scripts/verify-readonly.sh
 ```
 
