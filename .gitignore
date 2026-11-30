@@ -19,6 +19,7 @@ kagent-config/secrets/api-keys.yaml
 *.pem
 deepseek-secret.yaml
 llm-secret.yaml
+.local/
 
 # Logs
 *.log

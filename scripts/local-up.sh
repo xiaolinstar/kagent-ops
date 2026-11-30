@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 context="${KAGENT_CONTEXT:-kind-kagent}"
+VERSION=1.0.1
 if [[ "$context" != kind-kagent ]]; then
   echo 'This local baseline targets kind-kagent only.' >&2
   exit 1
@@ -13,7 +14,7 @@ fi
 echo '==> preflight'
 for executable in kubectl helm ruby shasum; do command -v "$executable" >/dev/null; done
 [[ -x ./kagent-darwin-arm64 ]]
-./kagent-darwin-arm64 version | ruby -rjson -e 'abort "Use the pinned alpha13 CLI" unless JSON.parse(STDIN.read)["kagent_version"]=="1.0.0-alpha13"'
+./kagent-darwin-arm64 version | ruby -rjson -e 'abort "Use the pinned 1.0.1 CLI" unless JSON.parse(STDIN.read)["kagent_version"]=="1.0.1"'
 while read -r digest artifact; do
   [[ ! -f "$artifact" ]] || printf '%s  %s\n' "$digest" "$artifact" | shasum -a 256 -c -
 done < kagent-config/artifacts.sha256
@@ -48,10 +49,7 @@ kubectl --context "$context" config view --raw --minify > "$task_kubeconfig"
 export KUBECONFIG="$task_kubeconfig"
 
 echo '==> namespace + model secret'
-kubectl --context "$context" create namespace kagent --dry-run=client -o yaml | kubectl --context "$context" apply -f -
-if ! kubectl --context "$context" get secret kagent-deepseek-runtime -n kagent >/dev/null 2>&1; then
-  ruby scripts/apply-deepseek-runtime-secret.rb | kubectl --context "$context" apply -f -
-fi
+./scripts/ensure-deepseek-runtime-secret.sh
 
 echo '==> installer (first time only)'
 if ! helm status kagent -n kagent >/dev/null 2>&1; then
@@ -60,31 +58,31 @@ fi
 
 echo '==> scale substrate + postgres + WorkerPool'
 kubectl --context "$context" scale deployment ate-api-server ate-controller atenet-egress atenet-router k8s-credential-provider rustfs -n ate-system --replicas=1
-kubectl --context "$context" scale deployment kagent-postgresql -n kagent --replicas=1
-# local-stop sets WorkerPool to 0; Helm may leave that field alone — restore for Agent Ready.
-kubectl --context "$context" patch workerpool kagent-default -n kagent --type=merge -p '{"spec":{"replicas":1}}'
-# Path B: atelet pulls ADK itself; disable HTTP/2 against mirror endpoints.
+kubectl --context "$context" scale deployment kagent-postgresql -n kagent --replicas=1 || true
+kubectl --context "$context" patch workerpool kagent-default -n kagent --type=merge -p '{"spec":{"replicas":1}}' || true
 kubectl --context "$context" set env daemonset/atelet -n ate-system GODEBUG=http2client=0
 kubectl --context "$context" rollout status daemonset/atelet -n ate-system --timeout=180s
 kubectl --context "$context" rollout status deployment/ate-api-server -n ate-system --timeout=180s
-kubectl --context "$context" rollout status deployment/kagent-postgresql -n kagent --timeout=180s
-kubectl --context "$context" rollout status deployment/kagent-default -n kagent --timeout=180s
 
 echo '==> helm upgrade (NJU OCI; optional local cache)'
-# Exception C: network OCI primary; artifacts/helm only if present.
 chart=oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent
 crd_chart=oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent-crds
-[[ ! -f kagent-1.0.0-alpha13.tgz ]] || chart=./kagent-1.0.0-alpha13.tgz
-[[ ! -f kagent-crds-1.0.0-alpha13.tgz ]] || crd_chart=./kagent-crds-1.0.0-alpha13.tgz
+[[ ! -f "kagent-${VERSION}.tgz" ]] || chart="./kagent-${VERSION}.tgz"
+[[ ! -f "kagent-crds-${VERSION}.tgz" ]] || crd_chart="./kagent-crds-${VERSION}.tgz"
 if [[ -f artifacts/helm/SHA256SUMS ]]; then
   (cd artifacts/helm && shasum -a 256 -c SHA256SUMS)
-  chart=./artifacts/helm/kagent-1.0.0-alpha13.tgz
-  crd_chart=./artifacts/helm/kagent-crds-1.0.0-alpha13.tgz
+  chart="./artifacts/helm/kagent-${VERSION}.tgz"
+  crd_chart="./artifacts/helm/kagent-crds-${VERSION}.tgz"
 fi
-helm upgrade --install kagent-crds "$crd_chart" -n kagent --version 1.0.0-alpha13 --server-side=false
+helm upgrade --install kagent-crds "$crd_chart" -n kagent --version "$VERSION" --server-side=false
 kubectl --context "$context" get secret kagent-deepseek-runtime -n kagent >/dev/null
-helm upgrade kagent "$chart" -n kagent --version 1.0.0-alpha13 --reset-values \
+helm upgrade kagent "$chart" -n kagent --version "$VERSION" --reset-values \
   -f kagent-config/helm/values.yaml --server-side=false --wait --timeout 180s
+
+if kubectl --context "$context" get sandboxconfig gvisor-default >/dev/null 2>&1; then
+  kubectl --context "$context" patch sandboxconfig gvisor-default --type=merge \
+    --patch-file deploy/cloud/sandboxconfig-pause.patch.yaml
+fi
 
 echo '==> apply Agent + Harness'
 kubectl --context "$context" apply --dry-run=server -f kagent-config/crds/

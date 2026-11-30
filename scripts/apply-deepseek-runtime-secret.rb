@@ -9,10 +9,15 @@ require "json"
 require "base64"
 
 key = ENV["DEEPSEEK_API_KEY"].to_s
-if key.empty? && File.file?("deepseek-secret.yaml")
-  source = YAML.load_file("deepseek-secret.yaml")
-  key = source.dig("stringData", "DEEPSEEK_API_KEY") ||
-        Base64.strict_decode64(source.fetch("data").fetch("DEEPSEEK_API_KEY"))
+[ "deepseek-secret.yaml", ".local/kagent-deepseek-runtime.secret.yaml" ].each do |path|
+  break unless key.empty?
+  next unless File.file?(path)
+
+  source = YAML.load_file(path)
+  key = source.dig("stringData", "DEEPSEEK_API_KEY").to_s
+  if key.empty? && source.dig("data", "DEEPSEEK_API_KEY")
+    key = Base64.strict_decode64(source.dig("data", "DEEPSEEK_API_KEY"))
+  end
 end
 
 if key.empty? || key.match?(/YOUR_|REPLACE|placeholder|dummy|test-key|sk-xxx/i)

@@ -3,13 +3,13 @@ install:
   kagent:
     # Exception C: Helm OCI (not node mirror). See docs/image-pull-architecture.md
     repository: oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/
-    version: 1.0.0-alpha13
+    version: 1.0.1
     valuesFiles: [kagent-config/helm/values.yaml]
   substrate:
     repository: oci://ghcr.nju.edu.cn/kagent-dev/substrate/helm/
-    version: 0.5.0-alpha2
+    version: 1.0.1
   podCertificate:
     repository: oci://ghcr.nju.edu.cn/kagent-dev/substrate/helm/
-    version: 0.5.0-alpha2
+    version: 1.0.1
   # Path A: keep upstream hostname; accelerate via node mirror (certs.d / registries.yaml)
   bundledPostgresImage: postgres:18-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15

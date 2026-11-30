@@ -1,6 +1,6 @@
 # 概念、依赖与阅读地图
 
-本仓库是 **kagent 运维配置仓**（非上游源码）。现行基线：kagent / CLI **1.0.0-alpha13**，Substrate / PodCertificate **0.5.0-alpha2**。
+本仓库是 **kagent 运维配置仓**（非上游源码）。现行基线：kagent / CLI **1.0.1**，Substrate / PodCertificate **1.0.1**。Linux k3s（WSL/云）另强制 gVisor **`platform=kvm`**（见 [cloud-deployment](cloud-deployment.md)；上游跟进 [todo-upstream-gvisor-platform](todo-upstream-gvisor-platform.md)）。
 
 **一套业务配置，两处环境附录：** Agent / Harness / Helm / 安装器版本钉扎共用；仅集群形态、CLI 二进制、镜像加速方式因环境而异。
 
@@ -40,7 +40,8 @@
 | Helm | `kagent-config/helm/values.yaml` |
 | 安装器 | `kagent-install-config.yaml`（本地与云端共用） |
 | Agent | `kagent-config/crds/agents.yaml` |
-| Harness | `kagent-config/crds/harness.yaml`（南大源 + **多架构** digest `ae01c3a6...` + `GODEBUG`） |
+| Harness | `kagent-config/crds/harness.yaml`（南大源 + **多架构** digest `d3b1151d...` + `GODEBUG`） |
+| Secret | `kagent-deepseek-runtime`（外部；`just ensure-secret`；Helm 不设 `apiKey`） |
 | 入口 | 根目录 `Justfile`（`just --list`）；薄脚本在 `scripts/` |
 
 `kagent-config/crds/agents/` 下其它 Agent 未纳入首期。

@@ -1,0 +1,7 @@
+# atelet (path B) does not read k3s registries.yaml.
+# Substrate 1.0.1+ SandboxConfig dropped spec.pauseImage (pause ships with sandbox assets).
+# cloud-install.sh only applies this when the CRD still defines pauseImage.
+#
+# Same digest as upstream registry.k8s.io/pause:3.10.2; DaoCloud is reachable for atelet.
+spec:
+  pauseImage: k8s.m.daocloud.io/pause:3.10.2@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4

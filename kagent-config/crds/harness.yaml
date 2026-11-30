@@ -15,6 +15,6 @@ spec:
     workerPoolRef:
       name: kagent-default
   workload:
-    # 通用方案：南大 GHCR 镜像站 + 官方多架构 index digest（linux/amd64 与 linux/arm64）。
+    # 路径 B：南大 GHCR + 官方多架构 index digest（linux/amd64 与 linux/arm64）。
     # atelet 按此 ref 自建 Image cache；仅 ctr 进 containerd 不够。
-    image: ghcr.nju.edu.cn/kagent-dev/kagent/golang-adk:1.0.0-alpha13@sha256:ae01c3a6d7e0ed2e044253a26abbfb1a9426f3176363842ca9a954762c274d36
+    image: ghcr.nju.edu.cn/kagent-dev/kagent/golang-adk:1.0.1@sha256:d3b1151d39c529a6f921a58a995ff699963012001d2e5075f69bf613abebc24d

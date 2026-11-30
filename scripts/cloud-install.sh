@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Cloud k3s install. Prefer: just cloud-install <ecs-context>
-# Stages: preflight → install → helm → atelet → verify → crds
+# Cloud / WSL k3s install. Prefer: just cloud-install <context>
+# Stages: preflight → ensure Secret → install → helm → atelet → pause → verify → crds
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 context="${1:?Usage: scripts/cloud-install.sh <ecs-context>  (or: just cloud-install <context>)}"
-case "$context" in kind-kagent|docker-desktop) echo "Select the dedicated ECS context." >&2; exit 1;; esac
+case "$context" in kind-kagent|docker-desktop) echo "Select the dedicated ECS/k3s context." >&2; exit 1;; esac
+
+VERSION=1.0.1
 
 echo '==> preflight'
 : "${KAGENT_CLI:?Set KAGENT_CLI to the absolute path of the verified Linux CLI}"
@@ -31,10 +33,13 @@ kubectl version -o json | ruby -rjson -e '
   version = JSON.parse(STDIN.read).fetch("serverVersion")
   abort "The pilot baseline targets Kubernetes 1.37.x" unless version["major"] == "1" && version["minor"].to_i == 37
 '
-kubectl get secret kagent-deepseek-runtime -n kagent -o go-template='{{if index .data "DEEPSEEK_API_KEY"}}{{"present"}}{{end}}' | grep -qx present
+
+echo '==> ensure DeepSeek Secret (external; not Helm-owned)'
+./scripts/ensure-deepseek-runtime-secret.sh
 
 echo '==> installer (first time only)'
 if ! helm status kagent -n kagent >/dev/null 2>&1; then
+  # Placeholder only for CLI bootstrap; overwritten by helm --reset-values (no apiKey in values).
   OPENAI_API_KEY=bootstrap-placeholder "$KAGENT_CLI" --config kagent-install-config.yaml install
 fi
 
@@ -44,24 +49,40 @@ if helm upgrade --help 2>/dev/null | grep -q -- '--server-side'; then
   helm_extra+=(--server-side=false)
 fi
 chart=oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent
-[[ ! -f kagent-1.0.0-alpha13.tgz ]] || chart=./kagent-1.0.0-alpha13.tgz
+crd_chart=oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent-crds
+[[ ! -f "kagent-${VERSION}.tgz" ]] || chart="./kagent-${VERSION}.tgz"
+[[ ! -f "kagent-crds-${VERSION}.tgz" ]] || crd_chart="./kagent-crds-${VERSION}.tgz"
 if [[ -f artifacts/helm/SHA256SUMS ]]; then
   (cd artifacts/helm && shasum -a 256 -c SHA256SUMS)
-  chart=./artifacts/helm/kagent-1.0.0-alpha13.tgz
+  chart="./artifacts/helm/kagent-${VERSION}.tgz"
+  crd_chart="./artifacts/helm/kagent-crds-${VERSION}.tgz"
 fi
-if [[ "$chart" != oci://* ]]; then
-  helm upgrade --install kagent "$chart" -n kagent \
-    --version 1.0.0-alpha13 --reset-values "${helm_extra[@]}" \
-    -f kagent-config/helm/values.yaml --wait --timeout 15m
-else
-  helm upgrade --install kagent "$chart" -n kagent \
-    --version 1.0.0-alpha13 --reset-values "${helm_extra[@]}" \
-    -f kagent-config/helm/values.yaml --wait --timeout 15m
-fi
+helm upgrade --install kagent-crds "$crd_chart" -n kagent --version "$VERSION" "${helm_extra[@]}"
+helm upgrade --install kagent "$chart" -n kagent \
+  --version "$VERSION" --reset-values "${helm_extra[@]}" \
+  -f kagent-config/helm/values.yaml --wait --timeout 15m
 
 echo '==> atelet GODEBUG (path B)'
 kubectl -n ate-system set env daemonset/atelet GODEBUG=http2client=0
 kubectl -n ate-system rollout status daemonset/atelet --timeout=180s
+
+echo '==> SandboxConfig pause (atelet-reachable mirror; skipped if CRD dropped pauseImage)'
+if kubectl get sandboxconfig gvisor-default >/dev/null 2>&1; then
+  if kubectl get crd sandboxconfigs.ate.dev -o jsonpath='{.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.pauseImage}' 2>/dev/null | grep -q .; then
+    kubectl patch sandboxconfig gvisor-default --type=merge \
+      --patch-file deploy/cloud/sandboxconfig-pause.patch.yaml
+  else
+    echo 'note: SandboxConfig has no spec.pauseImage in this Substrate version; pause ships with sandbox assets'
+  fi
+fi
+
+echo '==> gVisor platform=kvm (systrap fails on WSL/部分 Linux k3s)'
+if [[ -e /dev/kvm ]]; then
+  ./scripts/apply-gvisor-platform-kvm.sh
+else
+  echo "WARN: /dev/kvm missing — Agent golden may stay Ready=False under systrap" >&2
+  echo "      see docs/todo-upstream-gvisor-platform.md" >&2
+fi
 
 echo '==> verify + apply Agent/Harness'
 KAGENT_CONTEXT="$context" ./scripts/verify-readonly.sh

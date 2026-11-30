@@ -1,5 +1,6 @@
-# kagent-ops entrypoints. Install: brew install just
+# kagent-ops entrypoints. Install: brew install just / cargo install just
 # Architecture: docs/image-pull-architecture.md (Mirror-first)
+# Baseline: kagent + Substrate 1.0.1; Linux k3s gVisor platform=kvm
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -24,6 +25,14 @@ verify context=env_var_or_default('KAGENT_CONTEXT', 'kind-kagent'):
 cache-charts dest="artifacts/helm":
     ./scripts/cache-helm-charts.sh {{dest}}
 
+# Ensure external DeepSeek Secret (reuse cluster / env / deepseek-secret.yaml)
+ensure-secret context=env_var_or_default('KAGENT_CONTEXT', ''):
+    ./scripts/ensure-deepseek-runtime-secret.sh {{context}}
+
+# Clean wipe before 1.0.1 reinstall (preserves Secret backup under .local/)
+wipe context:
+    ./scripts/wipe-kagent.sh {{context}}
+
 # Local kind-kagent bring-up
 local-up:
     just check-mode
@@ -33,10 +42,14 @@ local-up:
 local-stop:
     ./scripts/local-stop.sh
 
-# Cloud ECS / k3s install (Linux + verified CLI)
+# Cloud / WSL k3s install (Linux + verified CLI; applies gVisor platform=kvm when /dev/kvm exists)
 cloud-install context:
     just check-mode
     ./scripts/cloud-install.sh {{context}}
+
+# Re-apply runsc --platform=kvm on worker (if ate-controller reconciled it away)
+gvisor-kvm:
+    ./scripts/apply-gvisor-platform-kvm.sh
 
 # Smoke invoke sre-readonly (API port-forward must be up)
 smoke:
