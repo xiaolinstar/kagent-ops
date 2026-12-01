@@ -94,11 +94,5 @@ substrateWorkerPool:
   replicas: 1
   sandboxClass: gvisor
   workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1@sha256:97ca74cd2cabc3fd28ac67790ed3b1f25b7b4247709a316ff374a428822c420e
-  # Linux k3s / WSL：gVisor 需 kvm（systrap 会误报 OOM）。device 由 atelet 插件注入。
-  # runsc --platform=kvm 另见 scripts/apply-gvisor-platform-kvm.sh（cloud-install 会调用）。
-  template:
-    resources:
-      requests:
-        ate.dev/kvm: "1"
-      limits:
-        ate.dev/kvm: "1"
+  # 上游默认 systrap；本仓 WSL/ECS 实测假 OOM，安装后强制 ptrace（无需 /dev/kvm）。
+  # 见 scripts/apply-gvisor-platform-ptrace.sh / docs/todo-upstream-gvisor-platform.md。

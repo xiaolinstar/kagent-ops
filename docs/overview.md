@@ -1,6 +1,6 @@
 # 概念、依赖与阅读地图
 
-本仓库是 **kagent 运维配置仓**（非上游源码）。现行基线：kagent / CLI **1.0.1**，Substrate / PodCertificate **1.0.1**。Linux k3s（WSL/云）另强制 gVisor **`platform=kvm`**（见 [cloud-deployment](cloud-deployment.md)；上游跟进 [todo-upstream-gvisor-platform](todo-upstream-gvisor-platform.md)）。
+本仓库是 **kagent 运维配置仓**（非上游源码）。现行基线：kagent / CLI **1.0.1**，Substrate / PodCertificate **1.0.1**。gVisor 过渡为 **`platform=ptrace`**（WSL/ECS 上 systrap 假 OOM；见 [todo-upstream-gvisor-platform](todo-upstream-gvisor-platform.md)），上游修好后改回 systrap。
 
 **一套业务配置，两处环境附录：** Agent / Harness / Helm / 安装器版本钉扎共用；仅集群形态、CLI 二进制、镜像加速方式因环境而异。
 

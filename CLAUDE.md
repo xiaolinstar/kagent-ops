@@ -3,7 +3,7 @@
 本仓库是 kagent 的部署和运维配置仓库，不是上游源码。概念与依赖总览见 `docs/overview.md`。
 
 - 当前基线：kagent/CRD/CLI **1.0.1**，Substrate/PodCertificate **1.0.1**。
-- Linux k3s（WSL/云）：gVisor 使用 **`runsc --platform=kvm`**（`scripts/apply-gvisor-platform-kvm.sh`，需 `/dev/kvm`）；默认 systrap 会 golden 失败。上游跟进见 `docs/todo-upstream-gvisor-platform.md`。
+- gVisor 过渡基线：安装后强制 **`platform=ptrace`**（WSL/ECS 上 systrap 假 OOM；无需 `/dev/kvm`）。见 `docs/todo-upstream-gvisor-platform.md`；`just gvisor-ptrace` 可重打补丁。上游修好 systrap 后改回默认。
 - 本地目标 context：kind-kagent；云端 / 本机 WSL 为独立 k3s context，见 `docs/cloud-deployment.md` 与 `deploy/cloud/`（仅环境附录）。
 - docker-desktop 是独立集群；本地操作必须显式指定 context，不修改 current-context。
 - 运维入口：根目录 `Justfile`（`just --list` / `just local-up` / `just cloud-install <ctx>` / `just wipe <ctx>`）；权限：`just check-readonly`；镜像模式：`just check-mode`（Mirror 优先，见 `docs/image-pull-architecture.md`）。

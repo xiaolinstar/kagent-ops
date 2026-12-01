@@ -1,17 +1,18 @@
 # 待办：上游 gVisor platform / systrap 问题
 
-状态：**待办**（本迭代先用运维侧 `platform=kvm` 让 Linux k3s 跑起来；上游贡献单独开一轮）
+状态：**待办（上游）** / ops 过渡：**`platform=ptrace`**（WSL + ECS 上 systrap 均假 OOM；先跑通，等 Ubuntu/gVisor/kagent·Substrate 修好后再回 systrap）
 
 ## 背景摘要
 
 - 现象：Agent `Ready=False`，`GoldenActorCrashed`；worker FATAL `creating process: out of memory`；主机内存充足。
 - 本机验证：与 Substrate 同版本 `runsc release-20261102.0`  
-  - `--platform=systrap` → 失败（同上文）  
-  - `--platform=kvm` → 成功；打补丁后 Agent Ready=True  
-- 环境对照（实测/计划写进报告）：  
-  - WSL2 + k3s：失败（systrap）  
-  - 云 Ubuntu 24.04 + k3s：失败（systrap，待补 Seccomp 诊断）  
-  - macOS：可成功  
+  - `--platform=systrap` → 失败（假 OOM）  
+  - `--platform=ptrace` → 成功；ops 补丁后 Agent Ready=True（WSL 实测）  
+  - `--platform=kvm` → 成功（需 `/dev/kvm`，非 ECS 基线）  
+- 环境对照：  
+  - WSL2 + k3s：systrap 失败；ptrace 已跑通  
+  - 云 Ubuntu 24.04 + k3s：systrap 失败（ECS 用同 ptrace 路径试跑）  
+  - macOS：systrap 可成功  
 
 ## 上游已有线索（勿重复开同类 Bug）
 
@@ -25,20 +26,19 @@
 3. 与维护者确认后，向 **substrate** 提 Feature：WorkerPool/SandboxConfig 可配置 `runsc --platform`（kvm/systrap/ptrace）。  
 4. kagent 侧最多补 debug/install 文档链接；业务仓不宜硬编码平台。
 
-## 本仓库临时方案（ops 迭代）
+## 本仓库策略
 
-- `deploy/cloud/ateworker-runsc-flags-kvm.json`：`globalFlags` 含 `--platform=kvm`  
-- `scripts/apply-gvisor-platform-kvm.sh`：ConfigMap 挂到 `/var/run/ko/internal_flags.json` + 申请 `ate.dev/kvm`  
-- `just cloud-install` 在 Helm 之后自动调用（节点无 `/dev/kvm` 则跳过并告警）  
-- `kagent-config/helm/values.yaml`：`substrateWorkerPool.template.resources` 请求 `ate.dev/kvm`
+- **过渡基线：** `cloud-install` 调用 `scripts/apply-gvisor-platform-ptrace.sh`（`deploy/cloud/ateworker-runsc-flags-ptrace.json`）；`values` **不**请求 `ate.dev/kvm`。  
+- **ECS：** 拉本分支后 `just cloud-install <ctx>`；勿用改 WSL 网络 / 强制 kvm 当云方案。  
+- **可选：** `just gvisor-ptrace`（补丁被 reconcile 冲掉后重打）；`just gvisor-kvm`（仅有 `/dev/kvm`）。  
+- **上游修好 systrap 后：** 去掉 ptrace 强制，恢复默认。
 
-**限制：** Deployment 补丁可能被 ate-controller reconcile 冲掉；冲掉后重跑 `./scripts/apply-gvisor-platform-kvm.sh`。上游支持正式配置后删除此 workaround。
+**限制：** Deployment 补丁可能被 ate-controller reconcile 冲掉；冲掉后重跑 `just gvisor-ptrace`。
 
 ## 自检命令
 
 ```bash
-./scripts/smoke-gvisor-host.sh          # 需 sudo；看 systrap vs kvm
-./scripts/apply-gvisor-platform-kvm.sh
+./scripts/smoke-gvisor-host.sh                     # 需 sudo；对比 systrap/kvm
 kubectl -n kagent get agent sre-readonly
-kubectl -n kagent logs deploy/kagent-default --tail=50 | grep 'Platform:'
+kubectl -n kagent logs deploy/kagent-default --tail=50 | grep 'Platform:'   # 期望 ptrace
 ```

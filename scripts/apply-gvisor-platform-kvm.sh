@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Force ateworker-gvisor to pass runsc --platform=kvm (Linux k3s / WSL ops baseline).
-# Default systrap fails on this fleet with: creating process: out of memory
-# (often inherited seccomp notify / EBUSY; see docs/todo-upstream-gvisor-platform.md).
+# OPTIONAL: force ateworker-gvisor to pass runsc --platform=kvm.
+# Ops baseline is upstream default systrap (cloud-install does NOT call this).
+# Use only when systrap mis-reports OOM (e.g. WSL mirrored seccomp EBUSY;
+# see docs/todo-upstream-gvisor-platform.md) AND the node has /dev/kvm.
 #
 # Requires: /dev/kvm on the node, atelet advertising ate.dev/kvm, deploy/kagent-default.
 # Keeps ate-controller running (needed for Worker registration).
 #
-# Usage: ./scripts/apply-gvisor-platform-kvm.sh
-# Prefer: just cloud-install <ctx> (calls this after Helm).
+# Usage: just gvisor-kvm
+#    or: ./scripts/apply-gvisor-platform-kvm.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"

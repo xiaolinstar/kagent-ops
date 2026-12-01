@@ -19,7 +19,7 @@
 - 安装器：`kagent-install-config.yaml`
 - Agent / Harness：`kagent-config/crds/agents.yaml`、`harness.yaml`
 - 版本：kagent **1.0.1**；Substrate / PodCertificate **1.0.1**
-- Linux k3s：gVisor **`platform=kvm`**（需 `/dev/kvm`）；见 [cloud-deployment](docs/cloud-deployment.md) / [上游待办](docs/todo-upstream-gvisor-platform.md)
+- gVisor：过渡强制 **`platform=ptrace`**（WSL/ECS systrap 不通；见 [上游待办](docs/todo-upstream-gvisor-platform.md)）
 - DeepSeek：外部 Secret `kagent-deepseek-runtime`（`just ensure-secret`；values 不设 `apiKey`）
 - 旧 API 清单：`kagent-config/legacy/`（禁止 apply）
 

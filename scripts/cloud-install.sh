@@ -76,13 +76,8 @@ if kubectl get sandboxconfig gvisor-default >/dev/null 2>&1; then
   fi
 fi
 
-echo '==> gVisor platform=kvm (systrap fails on WSL/部分 Linux k3s)'
-if [[ -e /dev/kvm ]]; then
-  ./scripts/apply-gvisor-platform-kvm.sh
-else
-  echo "WARN: /dev/kvm missing — Agent golden may stay Ready=False under systrap" >&2
-  echo "      see docs/todo-upstream-gvisor-platform.md" >&2
-fi
+echo '==> gVisor platform=ptrace (interim: WSL/ECS systrap fails fake OOM; no /dev/kvm needed)'
+./scripts/apply-gvisor-platform-ptrace.sh
 
 echo '==> verify + apply Agent/Harness'
 KAGENT_CONTEXT="$context" ./scripts/verify-readonly.sh

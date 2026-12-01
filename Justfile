@@ -1,6 +1,6 @@
 # kagent-ops entrypoints. Install: brew install just / cargo install just
 # Architecture: docs/image-pull-architecture.md (Mirror-first)
-# Baseline: kagent + Substrate 1.0.1; Linux k3s gVisor platform=kvm
+# Baseline: kagent + Substrate 1.0.1; interim gVisor platform=ptrace (systrap broken on WSL/ECS)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -42,12 +42,16 @@ local-up:
 local-stop:
     ./scripts/local-stop.sh
 
-# Cloud / WSL k3s install (Linux + verified CLI; applies gVisor platform=kvm when /dev/kvm exists)
+# Cloud / WSL k3s install (Linux + verified CLI; applies gVisor platform=ptrace)
 cloud-install context:
     just check-mode
     ./scripts/cloud-install.sh {{context}}
 
-# Re-apply runsc --platform=kvm on worker (if ate-controller reconciled it away)
+# Re-apply runsc --platform=ptrace if ate-controller reconciled the worker patch away
+gvisor-ptrace:
+    ./scripts/apply-gvisor-platform-ptrace.sh
+
+# Optional: force runsc --platform=kvm (needs /dev/kvm; not ECS baseline)
 gvisor-kvm:
     ./scripts/apply-gvisor-platform-kvm.sh
 

@@ -25,16 +25,16 @@ sudo systemctl restart k3s
 
 通道 B（atelet）不读该文件。ADK 见 Harness 南大引用 + `GODEBUG=http2client=0`。Substrate **1.0.1** 的 `SandboxConfig` 已无 `spec.pauseImage`（pause 随 sandbox assets）；旧 patch 仅在 CRD 仍有该字段时才会 apply。
 
-### gVisor：`platform=kvm`（本迭代 ops 基线）
+### gVisor：过渡 `platform=ptrace`
 
-Linux k3s（WSL / 云 Ubuntu）上默认 **systrap** 常导致 Agent `GoldenActorCrashed`（worker 误报 `creating process: out of memory`）。本仓库在节点有 `/dev/kvm` 时，由 `cloud-install` 调用 `scripts/apply-gvisor-platform-kvm.sh` 强制 `runsc --platform=kvm`，并申请 `ate.dev/kvm`。
+WSL 与云 ECS 上默认 **systrap** 目前都会假 OOM（`creating process: out of memory`）。本迭代 **`cloud-install` 在 Helm 之后强制 `runsc --platform=ptrace`**（无需 `/dev/kvm`），优先把 Agent 跑起来；性能/安全与上游 systrap 修复见 [todo-upstream-gvisor-platform.md](todo-upstream-gvisor-platform.md)。
 
 ```bash
-ls -l /dev/kvm                    # 云主机需嵌套虚拟化或裸金属
-./scripts/smoke-gvisor-host.sh    # 可选：sudo 对比 systrap vs kvm
+just cloud-install <ctx>
+# 若 ate-controller 冲掉 worker 补丁：
+just gvisor-ptrace
+kubectl -n kagent logs deploy/kagent-default --tail=30 | grep Platform   # 期望 ptrace
 ```
-
-上游可配置 platform 的跟进见 [todo-upstream-gvisor-platform.md](todo-upstream-gvisor-platform.md)。
 
 ## 2. DeepSeek Secret（可迁移）
 
