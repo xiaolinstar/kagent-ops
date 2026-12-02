@@ -44,6 +44,6 @@ just cloud-install "$KAGENT_CONTEXT"
 
 ## 本阶段不做
 
-跨命名空间/业务集群诊断；`kagent-config/monitoring/`；legacy 文档中的旧方案。
+跨命名空间/业务集群诊断；业务监控后置（平台监控见 `just monitoring-platform`）；legacy 文档中的旧方案。
 
 镜像拉取架构见 [image-pull-architecture.md](docs/image-pull-architecture.md)。

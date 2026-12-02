@@ -14,7 +14,7 @@
 6. [阶段 1 验收](stage1-acceptance-2026-10-26.md)  
 7. 改 Agent：[development.md](development.md)、[AGENT-CREATION-GUIDE.md](../AGENT-CREATION-GUIDE.md)
 
-协作红线：[CLAUDE.md](../CLAUDE.md)。监控目录 `kagent-config/monitoring/` 本阶段未部署。
+协作红线：[CLAUDE.md](../CLAUDE.md)。**平台监控试点**：`just monitoring-platform <ctx>`（`kagent`/`ate-system`）；业务 drinkzen/party-helper 监控仍后置。
 
 ## 核心概念
 
@@ -28,7 +28,7 @@
 
 | 名词 | 含义 |
 | --- | --- |
-| **Agent** | 提示词与工具白名单 |
+| **Agent** | 提示词与工具白名单（`sre-readonly` / `platform-readonly` / `metrics-readonly`） |
 | **Harness** | 运行时镜像、WorkerPool、快照位置、`GODEBUG` |
 | **atelet** | 自建 Image cache 拉 ADK、打 golden snapshot |
 | **只读边界** | 仅诊断 `kagent` 命名空间 |

@@ -11,7 +11,9 @@
 - default-model-config 由 Helm 生成，避免另建同名清单。
 - DeepSeek：外部 Secret `kagent-deepseek-runtime`；values **不设** `apiKey`；`just ensure-secret` 优先复用集群已有 Secret。
 - sre-readonly 仅诊断 `kagent` 命名空间；不接入写操作或跨集群权限。
-- 旧 API 清单：`kagent-config/legacy/`（禁止 apply）；旧文档已移除，需要时查 git 历史；监控目录本阶段未部署。
+- 旧 API 清单：`kagent-config/legacy/`（禁止 apply）；旧文档已移除，需要时查 git 历史。
+- 平台监控试点：`just monitoring-platform <ctx>`（GitHub 拉 Chart 失败时设 `MONITORING_CHART=` 本地 tgz）；业务 `kagent-config/monitoring/probes/` 等后置，勿与只读基线混用。
+- 试用 Agent：`sre-readonly`、`platform-readonly`、`metrics-readonly`（共用 `harness.yaml`）；旧 `crds/agents/*` 草稿禁止 apply。
 - Secret 不得打印、写入报告或提交；不要用强制覆盖/删除 Secret 解决 Helm 冲突。
 - 更新使用完整基线 values 与 `--reset-values`（Helm 4 加 `--server-side=false`）；真实凭证仅在 `kagent-deepseek-runtime`。
 - 以带日期实测与 overview 为准；控制面仅回环 port-forward；DeepSeek 出公网。
