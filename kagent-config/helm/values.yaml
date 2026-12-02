@@ -45,6 +45,15 @@ controller:
     limits:
       cpu: "2"
       memory: 512Mi
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      labels:
+        release: monitoring
+      prometheusServiceAccount:
+        name: monitoring-kube-prometheus-prometheus
+        namespace: monitoring
 
 # ============================================================
 # UI
@@ -79,9 +88,9 @@ kagent-tools:
     create: true
     readOnly: true
     allowSecrets: false
-    namespaces: [kagent]
+    namespaces: [kagent, ate-system]
   tools:
-    enabledTools: [k8s]
+    enabledTools: [k8s, prometheus]
     args: ["--read-only"]
     loglevel: info
 

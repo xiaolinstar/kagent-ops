@@ -1,5 +1,5 @@
-# k8s-agent - 集群资源管理
-# kubectl apply -f kagent-config/crds/agents/k8s-agent.yaml
+# DEPRECATED — do not apply. Use kagent-config/crds/agents.yaml (1.0.1 inline + sre-readonly harness).
+# 旧稿依赖 AgentTemplate / kagent-go / kagent-grafana-mcp，与现行基线不兼容。
 
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
