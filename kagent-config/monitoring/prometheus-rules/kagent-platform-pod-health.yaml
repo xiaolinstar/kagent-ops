@@ -1,0 +1,35 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kagent-platform-pod-health
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: kagent-ops
+    release: monitoring
+spec:
+  groups:
+    - name: kagent-platform.pod-health
+      interval: 30s
+      rules:
+        - alert: KagentPlatformPodRestartBurst
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace=~"kagent|ate-system"}[30m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "平台容器重启风暴 ({{ $labels.namespace }}/{{ $labels.pod }})"
+            description: |
+              {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }}
+              30 分钟内重启 {{ $value | humanize }} 次。
+        - alert: KagentPlatformPodOOMKilled
+          expr: |
+            kube_pod_container_status_last_terminated_reason{namespace=~"kagent|ate-system", reason="OOMKilled"} == 1
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "平台容器 OOMKilled ({{ $labels.namespace }}/{{ $labels.pod }})"
+            description: |
+              {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} 最近一次因 OOM 终止。

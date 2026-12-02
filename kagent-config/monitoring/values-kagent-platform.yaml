@@ -1,0 +1,70 @@
+# 平台可观测性 overlay（kagent / ate-system）
+# 用法：与 values.yaml 叠加安装，见 Justfile monitoring-platform
+# 不包含 Blackbox / Beyla / 业务 Probe
+
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 7d
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+    # 业务 Probe 后置：本 overlay 不依赖 Probe CRD 抓取业务
+
+grafana:
+  enabled: true
+  adminUser: admin
+  adminPassword: admin
+  service:
+    type: ClusterIP
+  grafana.ini:
+    server:
+      root_url: http://localhost:31080
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
+    date_formats:
+      default_timezone: Asia/Shanghai
+
+alertmanager:
+  enabled: false
+
+nodeExporter:
+  enabled: false
+
+kubeStateMetrics:
+  enabled: true
+
+kubeAPIServer:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+defaultRules:
+  rules:
+    kubeControllerManager: false
+    kubeScheduler: false
+    kubeProxy: false
+    etcd: false
+
+namespaceOverride: monitoring

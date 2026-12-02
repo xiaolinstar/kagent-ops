@@ -47,6 +47,10 @@ cloud-install context:
     just check-mode
     ./scripts/cloud-install.sh {{context}}
 
+# 安装/升级 kagent 平台监控（Prometheus；不含业务 Probe）
+monitoring-platform context:
+    ./scripts/monitoring-platform-install.sh {{context}}
+
 # Re-apply runsc --platform=ptrace if ate-controller reconciled the worker patch away
 gvisor-ptrace:
     ./scripts/apply-gvisor-platform-ptrace.sh

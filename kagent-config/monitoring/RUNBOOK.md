@@ -4,6 +4,15 @@
 > 监控目标：`drinkzen`、`party-helper` 两个命名空间
 > 本文档适用于任何标准 Kubernetes 集群，不与特定发行版绑定
 
+## 平台试点（现行）
+
+```bash
+just monitoring-platform "$KAGENT_CONTEXT"
+# 等价：scripts/monitoring-platform-install.sh <context>
+```
+
+仅安装 kube-prometheus-stack + 平台 Pod 规则。下文「业务服务」步骤本阶段不要执行。
+
 ## 监控能力总览
 
 | 能力 | 组件 | 业务侧改动 |
