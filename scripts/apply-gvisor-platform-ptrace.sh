@@ -9,7 +9,24 @@
 #    or: ./scripts/apply-gvisor-platform-ptrace.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+
+# Resolve kubeconfig without wiping a working default. Empty/missing KUBECONFIG
+# makes kubectl fall back to http://localhost:8080 (not k3s).
+if [[ -z "${KUBECONFIG:-}" ]]; then
+  if [[ -f "${HOME}/.kube/config" ]]; then
+    export KUBECONFIG="${HOME}/.kube/config"
+  elif [[ -r /etc/rancher/k3s/k3s.yaml ]]; then
+    export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+  fi
+fi
+echo "==> kubectl: $(command -v kubectl)"
+echo "==> KUBECONFIG=${KUBECONFIG:-<kubectl-default>} user=$(id -un) home=${HOME}"
+if ! kubectl get --raw=/readyz >/dev/null 2>&1; then
+  echo "kubectl cannot reach the API. Do NOT use sudo for this script." >&2
+  echo "Try: export KUBECONFIG=\$HOME/.kube/config && kubectl get nodes" >&2
+  kubectl config view --minify -o jsonpath='server={.clusters[0].cluster.server}{"\n"}' 2>/dev/null || true
+  exit 1
+fi
 
 FLAGS_FILE=deploy/cloud/ateworker-runsc-flags-ptrace.json
 [[ -f "$FLAGS_FILE" ]] || { echo "missing $FLAGS_FILE" >&2; exit 1; }

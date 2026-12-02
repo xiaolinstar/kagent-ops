@@ -40,7 +40,10 @@ echo '==> ensure DeepSeek Secret (external; not Helm-owned)'
 echo '==> installer (first time only)'
 if ! helm status kagent -n kagent >/dev/null 2>&1; then
   # Placeholder only for CLI bootstrap; overwritten by helm --reset-values (no apiKey in values).
-  OPENAI_API_KEY=bootstrap-placeholder "$KAGENT_CLI" --config kagent-install-config.yaml install
+  # CLI may fail when Secret/partial releases already exist; continue with Helm below.
+  if ! OPENAI_API_KEY=bootstrap-placeholder "$KAGENT_CLI" --config kagent-install-config.yaml install; then
+    echo 'WARN: kagent CLI install failed (often Helm/Secret conflict); continuing with helm upgrade' >&2
+  fi
 fi
 
 echo '==> helm upgrade (NJU OCI; optional local cache)'
