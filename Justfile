@@ -51,6 +51,10 @@ cloud-install context:
 monitoring-platform context:
     ./scripts/monitoring-platform-install.sh {{context}}
 
+# Grafana local access: http://localhost:31080 (local default admin/admin)
+grafana context="kind-kagent":
+    kubectl --context "{{context}}" -n monitoring port-forward svc/monitoring-grafana 31080:80 --address 127.0.0.1
+
 # Re-apply runsc --platform=ptrace if ate-controller reconciled the worker patch away
 gvisor-ptrace:
     ./scripts/apply-gvisor-platform-ptrace.sh
@@ -62,3 +66,16 @@ gvisor-kvm:
 # Smoke invoke sre-readonly (API port-forward must be up)
 smoke:
     ./scripts/smoke-agent.sh
+
+# Prefilled Tencent business health and explicitly enabled private metrics
+monitoring-business context profile="kagent-config/business/tencent.yaml":
+    MONITORING_BUSINESS_PROFILE={{profile}} ./scripts/monitoring-platform-install.sh {{context}}
+
+check-platform context:
+    ./scripts/verify-platform.sh {{context}}
+
+check-business context profile="kagent-config/business/tencent.yaml":
+    ./scripts/verify-platform.sh {{context}} {{profile}}
+
+cache-monitoring dest="artifacts/helm":
+    ./scripts/cache-monitoring-chart.sh {{dest}}

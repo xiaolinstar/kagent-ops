@@ -37,6 +37,9 @@ kubectl version -o json | ruby -rjson -e '
 echo '==> ensure DeepSeek Secret (external; not Helm-owned)'
 ./scripts/ensure-deepseek-runtime-secret.sh
 
+echo '==> platform monitoring and CRDs'
+./scripts/monitoring-platform-install.sh "$context"
+
 echo '==> installer (first time only)'
 if ! helm status kagent -n kagent >/dev/null 2>&1; then
   # Placeholder only for CLI bootstrap; overwritten by helm --reset-values (no apiKey in values).
@@ -46,20 +49,20 @@ if ! helm status kagent -n kagent >/dev/null 2>&1; then
   fi
 fi
 
+# Refuse to continue after bootstrap failure if dependencies are incomplete.
+kubectl -n ate-system get deployment ate-api-server ate-controller >/dev/null
+kubectl -n ate-system get daemonset atelet >/dev/null
+kubectl -n kagent get secret kagent-postgres-owner kagent-postgres-readwrite >/dev/null
+
 echo '==> helm upgrade (NJU OCI; optional local cache)'
 helm_extra=()
 if helm upgrade --help 2>/dev/null | grep -q -- '--server-side'; then
   helm_extra+=(--server-side=false)
 fi
-chart=oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent
-crd_chart=oci://ghcr.nju.edu.cn/kagent-dev/kagent/helm/kagent-crds
-[[ ! -f "kagent-${VERSION}.tgz" ]] || chart="./kagent-${VERSION}.tgz"
-[[ ! -f "kagent-crds-${VERSION}.tgz" ]] || crd_chart="./kagent-crds-${VERSION}.tgz"
-if [[ -f artifacts/helm/SHA256SUMS ]]; then
-  (cd artifacts/helm && shasum -a 256 -c SHA256SUMS)
-  chart="./artifacts/helm/kagent-${VERSION}.tgz"
-  crd_chart="./artifacts/helm/kagent-crds-${VERSION}.tgz"
-fi
+source scripts/lib/chart.sh
+repository="$(ruby -ryaml -e 'puts YAML.load_file("kagent-install-config.yaml").dig("install","kagent","repository")')"
+chart="$(select_chart kagent "$VERSION" "$repository")"
+crd_chart="$(select_chart kagent-crds "$VERSION" "$repository")"
 helm upgrade --install kagent-crds "$crd_chart" -n kagent --version "$VERSION" "${helm_extra[@]}"
 helm upgrade --install kagent "$chart" -n kagent \
   --version "$VERSION" --reset-values "${helm_extra[@]}" \
@@ -86,4 +89,6 @@ echo '==> verify + apply Agent/Harness'
 KAGENT_CONTEXT="$context" ./scripts/verify-readonly.sh
 kubectl apply --dry-run=server -f kagent-config/crds/harness.yaml -f kagent-config/crds/agents.yaml
 kubectl apply -f kagent-config/crds/harness.yaml -f kagent-config/crds/agents.yaml
-kubectl wait -n kagent --for=condition=Ready agent/sre-readonly --timeout=600s
+kubectl wait -n kagent --for=condition=Ready agents.api.kagent.dev --all --timeout=600s
+
+./scripts/verify-platform.sh "$context"

@@ -34,3 +34,5 @@ kagent-linux-*
 
 # Downloaded, versioned Helm artifacts
 artifacts/helm/
+
+__pycache__/

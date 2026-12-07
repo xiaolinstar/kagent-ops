@@ -44,6 +44,8 @@ just cloud-install "$KAGENT_CONTEXT"
 
 ## 本阶段不做
 
-跨命名空间/业务集群诊断；业务监控后置（平台监控见 `just monitoring-platform`）；legacy 文档中的旧方案。
+业务集群 Kubernetes 诊断尚待接入。平台监控使用 `just monitoring-platform`；P1 腾讯云健康探测与私网指标配置使用 `just monitoring-business`，现场连通性仍需验收。
 
 镜像拉取架构见 [image-pull-architecture.md](docs/image-pull-architecture.md)。
+
+P0 基线收口及 P1 腾讯云业务预填配置、验收入口见 [本轮交付记录](docs/p0-p1-delivery-2026-12-06.md)。

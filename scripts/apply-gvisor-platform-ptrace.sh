@@ -30,6 +30,15 @@ fi
 
 FLAGS_FILE=deploy/cloud/ateworker-runsc-flags-ptrace.json
 [[ -f "$FLAGS_FILE" ]] || { echo "missing $FLAGS_FILE" >&2; exit 1; }
+python_bin="${PYTHON_BIN:-python3}"
+if ! "$python_bin" --version >/dev/null 2>&1; then
+  if [[ "$(uname -s)" == Darwin ]] && /usr/bin/python3 --version >/dev/null 2>&1; then
+    python_bin=/usr/bin/python3
+  else
+    echo 'A working Python 3 is required (set PYTHON_BIN).' >&2
+    exit 1
+  fi
+fi
 
 echo '==> wait for WorkerPool Deployment'
 for _ in $(seq 1 90); do
@@ -54,7 +63,7 @@ tmp_in="$(mktemp)"
 tmp_out="$(mktemp)"
 trap 'rm -f "$tmp_in" "$tmp_out"' EXIT
 kubectl -n kagent get deploy kagent-default -o json > "$tmp_in"
-python3 - "$tmp_in" "$tmp_out" <<'PY'
+"$python_bin" - "$tmp_in" "$tmp_out" <<'PY'
 import json, sys
 src, dst = sys.argv[1], sys.argv[2]
 d = json.loads(open(src).read())

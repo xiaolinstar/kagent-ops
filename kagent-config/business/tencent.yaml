@@ -1,0 +1,27 @@
+# Prefilled from sibling production deployment docs. Endpoints require on-site verification.
+monitoring_context: null
+cluster: tencent-business
+blackbox_image: quay.io/prometheus/blackbox-exporter:v0.27.0
+projects:
+  - name: party-helper
+    health:
+      - name: api
+        url: https://api.wodi.games/healthz
+      - name: web
+        url: https://wodi.games/healthz
+    metrics:
+      enabled: false
+      # Realtime /metrics exists, but its Service is private to the business cluster.
+      # Set a VPN/private-network endpoint reachable FROM the monitoring Pod.
+      url: null
+  - name: drinkzen
+    health:
+      - name: api
+        url: https://api.drinkzen.cn/healthz
+      - name: site
+        url: https://drinkzen.cn/healthz
+      - name: admin
+        url: https://admin.drinkzen.cn/healthz
+    metrics:
+      enabled: false
+      url: null

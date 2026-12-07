@@ -24,5 +24,15 @@ ruby -ryaml -e '
     shasum -a 256 "${repository##*/}-$version.tgz"
   )
 done > "$destination/SHA256SUMS.pending"
+# Preserve checksums for independently cached monitoring Charts.
+if [[ -f "$destination/SHA256SUMS" ]]; then
+  ruby -e '
+    old_path, pending_path = ARGV
+    fresh = File.readlines(pending_path)
+    names = fresh.map { |line| line.split.last }
+    retained = File.readlines(old_path).reject { |line| names.include?(line.split.last) }
+    File.write(pending_path, (retained + fresh).join)
+  ' "$destination/SHA256SUMS" "$destination/SHA256SUMS.pending"
+fi
 mv "$destination/SHA256SUMS.pending" "$destination/SHA256SUMS"
 echo "Chart cache and SHA256SUMS saved in $destination"

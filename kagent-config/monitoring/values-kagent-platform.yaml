@@ -26,16 +26,36 @@ prometheus:
     # 业务 Probe 后置：本 overlay 不依赖 Probe CRD 抓取业务
 
 grafana:
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: monitoring
+    datasources:
+      alertmanager:
+        enabled: false
   enabled: true
-  adminUser: admin
-  adminPassword: admin
+  admin:
+    existingSecret: kagent-grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  persistence:
+    enabled: true
+    type: pvc
+    existingClaim: kagent-grafana-data
+  initChownData:
+    enabled: false
+  deploymentStrategy:
+    type: Recreate
+  deleteDatasources:
+    - name: Alertmanager
+      orgId: 1
   service:
     type: ClusterIP
   grafana.ini:
     server:
       root_url: http://localhost:31080
     auth.anonymous:
-      enabled: true
+      enabled: false
       org_role: Viewer
     date_formats:
       default_timezone: Asia/Shanghai
@@ -61,7 +81,10 @@ kubeEtcd:
   enabled: false
 
 defaultRules:
+  disabled:
+    PrometheusNotConnectedToAlertmanagers: true
   rules:
+    alertmanager: false
     kubeControllerManager: false
     kubeScheduler: false
     kubeProxy: false

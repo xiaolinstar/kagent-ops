@@ -12,14 +12,17 @@ check() {
   fi
   echo "PASS: $* => $actual"
 }
-check yes get pods -n kagent
-check yes get pods --subresource=log -n kagent
-check no create pods -n kagent
-check no delete pods -n kagent
-check no patch deployments.apps -n kagent
-check no create pods --subresource=exec -n kagent
-check no get secrets -n kagent
-check no list secrets -n kagent
-check no get pods -n default
-check no get pods -n kube-system
-check no create rolebindings.rbac.authorization.k8s.io -n kagent
+for namespace in kagent ate-system; do
+  check yes get pods -n "$namespace"
+  check yes get pods --subresource=log -n "$namespace"
+  check no create pods -n "$namespace"
+  check no delete pods -n "$namespace"
+  check no patch deployments.apps -n "$namespace"
+  check no create pods --subresource=exec -n "$namespace"
+  check no get secrets -n "$namespace"
+  check no list secrets -n "$namespace"
+  check no create rolebindings.rbac.authorization.k8s.io -n "$namespace"
+done
+for namespace in default kube-system drinkzen party-helper; do
+  check no get pods -n "$namespace"
+done

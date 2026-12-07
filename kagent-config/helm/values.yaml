@@ -25,6 +25,10 @@ providers:
 # Application
 # ============================================================
 config:
+  runtimeDefaults:
+    builtinTools:
+      disableBash: true
+      disableFileSearch: true
   server:
     auth:
       mode: insecure

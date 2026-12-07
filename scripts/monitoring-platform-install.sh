@@ -13,33 +13,84 @@ VALUES="${ROOT}/kagent-config/monitoring/values-kagent-platform.yaml"
 RULES="${ROOT}/kagent-config/monitoring/prometheus-rules/kagent-platform-pod-health.yaml"
 # Prefer a local chart tarball when GitHub Releases is slow/unreachable.
 # Example: MONITORING_CHART=~/.cache/helm/repository/kube-prometheus-stack-91.5.0.tgz
-CHART_VERSION="${MONITORING_CHART_VERSION:-51.2.0}"
+CHART_VERSION="$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("version")' "${ROOT}/kagent-config/monitoring/chart.yaml")"
 RELEASE="monitoring"
 NS="monitoring"
 
 kubectl --context "${CONTEXT}" get ns "${NS}" >/dev/null 2>&1 || \
   kubectl --context "${CONTEXT}" create namespace "${NS}"
 
-chart_ref="prometheus-community/kube-prometheus-stack"
-helm_version_args=(--version "${CHART_VERSION}")
-if [[ -n "${MONITORING_CHART:-}" && -f "${MONITORING_CHART}" ]]; then
-  chart_ref="${MONITORING_CHART}"
-  helm_version_args=()
-  echo "using local chart: ${MONITORING_CHART}"
+cd "$ROOT"
+if [[ -n "${MONITORING_CHART:-}" ]]; then
+  [[ -f "$MONITORING_CHART" ]] || { echo "MONITORING_CHART does not exist" >&2; exit 1; }
+  chart_ref="$MONITORING_CHART"
+  helm show chart "$chart_ref" | ruby -ryaml -e 'x=YAML.load(STDIN.read); abort "Monitoring Chart metadata mismatch" unless x["name"]=="kube-prometheus-stack" && x["version"]==ARGV[0]' "$CHART_VERSION"
 else
-  # Avoid inherited broken local proxies (e.g. 127.0.0.1:7890 down).
-  unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY || true
-  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts 2>/dev/null || true
-  helm repo update prometheus-community || true
+  source scripts/lib/chart.sh
+  chart_ref="$(select_chart kube-prometheus-stack "$CHART_VERSION" unused)"
+  if [[ "$chart_ref" == unused/* ]]; then
+    repository="$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("repository")' kagent-config/monitoring/chart.yaml)"
+    helm repo add prometheus-community "$repository" --force-update
+    helm repo update prometheus-community
+    chart_ref=prometheus-community/kube-prometheus-stack
+  fi
+fi
+helm_version_args=(--version "$CHART_VERSION")
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+# Local development defaults to admin/admin; preserve credentials on later upgrades.
+if ! kubectl --context "$CONTEXT" -n monitoring get secret kagent-grafana-admin >/dev/null 2>&1; then
+  umask 077
+  printf admin > "$work/admin-user"
+  if [[ "$CONTEXT" == kind-kagent ]]; then
+    printf admin > "$work/admin-password"
+  else
+    ruby -rsecurerandom -e 'print SecureRandom.hex(24)' > "$work/admin-password"
+  fi
+  kubectl --context "$CONTEXT" -n monitoring create secret generic kagent-grafana-admin \
+    --from-file="admin-user=$work/admin-user" --from-file="admin-password=$work/admin-password"
+fi
+kubectl --context "$CONTEXT" apply -f kagent-config/monitoring/grafana-pvc.yaml
+business_values=()
+profile="${MONITORING_BUSINESS_PROFILE:-}"
+if [[ -z "$profile" ]]; then
+  if kubectl --context "$CONTEXT" -n monitoring get configmap kagent-business-profile --ignore-not-found -o json > "$work/profile.json"; then
+    ruby -rjson -e 'text=File.read(ARGV[0]); x=text.empty? ? {} : JSON.parse(text); print x.fetch("data").fetch("profile.yaml") unless x.empty?' "$work/profile.json" > "$work/profile.yaml"
+    [[ ! -s "$work/profile.yaml" ]] || profile="$work/profile.yaml"
+  else
+    echo 'Failed to read existing business monitoring profile' >&2
+    exit 1
+  fi
+fi
+if [[ -n "$profile" ]]; then
+  ruby scripts/render-business-monitoring.rb "$profile" "$work/business"
+  business_values=(-f "$work/business/values.yaml")
+fi
+
+# Clear Kubernetes' defaulted rollingUpdate fields before switching an existing
+# Deployment to Recreate; Helm 4 server-side apply otherwise preserves them.
+if [[ "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).dig("grafana","deploymentStrategy","type")' "$VALUES")" == Recreate ]] \
+  && kubectl --context "$CONTEXT" -n "$NS" get deployment monitoring-grafana >/dev/null 2>&1; then
+  kubectl --context "$CONTEXT" -n "$NS" patch deployment monitoring-grafana --type=merge \
+    -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
 fi
 
 helm upgrade --install "${RELEASE}" "${chart_ref}" \
   "${helm_version_args[@]}" \
   --kube-context "${CONTEXT}" \
   -n "${NS}" \
-  -f "${VALUES}" \
+  -f "${VALUES}" ${business_values[@]+"${business_values[@]}"} \
   --wait --timeout 15m
 
+kubectl --context "${CONTEXT}" wait --for=condition=Established crd/servicemonitors.monitoring.coreos.com crd/prometheusrules.monitoring.coreos.com --timeout=120s
+
 kubectl --context "${CONTEXT}" apply -f "${RULES}"
+
+if [[ -n "$profile" ]]; then
+  kubectl --context "$CONTEXT" apply -f "$work/business/resources.yaml"
+  kubectl --context "$CONTEXT" -n monitoring rollout status deployment/business-blackbox --timeout=180s
+  kubectl --context "$CONTEXT" -n monitoring create configmap kagent-business-profile \
+    --from-file="profile.yaml=$profile" --dry-run=client -o yaml | kubectl --context "$CONTEXT" apply -f -
+fi
 
 echo "OK: platform monitoring on context=${CONTEXT} ns=${NS}"
