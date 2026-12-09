@@ -75,9 +75,11 @@ jobs:
           password: ${{ secrets.SERVER_PASSWORD }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           command_timeout: 30m
+          request_pty: true
           envs: TARGET_SHA,KUBE_CONTEXT,REPO_DIR,KAGENT_CLI_REMOTE
           script: |
-            set -euo pipefail
+            export TARGET_SHA KUBE_CONTEXT REPO_DIR KAGENT_CLI_REMOTE
+            bash -euo pipefail <<'EOS'
             repo_dir="${REPO_DIR:-AgentProjects/kagent-ops}"
             if [[ "${repo_dir}" == /* ]]; then
               cd "${repo_dir}"
@@ -94,4 +96,11 @@ jobs:
             git rev-parse --verify "${TARGET_SHA}^{commit}" >/dev/null
             git checkout --detach "${TARGET_SHA}"
             export KAGENT_CLI="${KAGENT_CLI_REMOTE:-$HOME/bin/kagent-linux-amd64}"
+            echo "Using KAGENT_CLI=${KAGENT_CLI}"
+            if [[ ! -x "${KAGENT_CLI}" ]]; then
+              echo "KAGENT_CLI missing or not executable: ${KAGENT_CLI}" >&2
+              ls -la "$(dirname "${KAGENT_CLI}")" >&2 || true
+              exit 1
+            fi
             ./scripts/ci-cloud-deploy.sh "${TARGET_SHA}" "${KUBE_CONTEXT}"
+            EOS

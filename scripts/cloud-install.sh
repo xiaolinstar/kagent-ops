@@ -11,7 +11,18 @@ VERSION=1.0.1
 
 echo '==> preflight'
 : "${KAGENT_CLI:?Set KAGENT_CLI to the absolute path of the verified Linux CLI}"
-[[ "$(uname -s)" == Linux && "$KAGENT_CLI" == /* && -x "$KAGENT_CLI" ]]
+if [[ "$(uname -s)" != Linux ]]; then
+  echo "cloud-install requires Linux (got $(uname -s))" >&2
+  exit 1
+fi
+if [[ "$KAGENT_CLI" != /* ]]; then
+  echo "KAGENT_CLI must be an absolute path (got: $KAGENT_CLI)" >&2
+  exit 1
+fi
+if [[ ! -x "$KAGENT_CLI" ]]; then
+  echo "KAGENT_CLI missing or not executable: $KAGENT_CLI" >&2
+  exit 1
+fi
 case "$(uname -m)" in
   x86_64) cli_name=kagent-linux-amd64 ;;
   aarch64|arm64) cli_name=kagent-linux-arm64 ;;
@@ -19,7 +30,7 @@ case "$(uname -m)" in
 esac
 expected="$(awk -v file="$cli_name" '$2 == file { print $1 }' deploy/cloud/cli.sha256)"
 actual="$(sha256sum "$KAGENT_CLI" | awk '{print $1}')"
-[[ "$actual" == "$expected" ]] || { echo 'CLI checksum mismatch' >&2; exit 1; }
+[[ "$actual" == "$expected" ]] || { echo "CLI checksum mismatch for $KAGENT_CLI" >&2; exit 1; }
 "$KAGENT_CLI" --config kagent-install-config.yaml config validate
 ruby scripts/verify_image_pull_mode.rb
 
