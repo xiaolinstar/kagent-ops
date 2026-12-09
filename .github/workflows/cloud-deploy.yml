@@ -74,7 +74,6 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          script_stop: true
           command_timeout: 30m
           envs: TARGET_SHA,KUBE_CONTEXT,REPO_DIR,KAGENT_CLI_REMOTE
           script: |
@@ -85,5 +84,14 @@ jobs:
             else
               cd "${HOME}/${repo_dir}"
             fi
+            # Bootstrap: cloud clone may predate ci-cloud-deploy.sh; checkout target first.
+            if [[ -n "$(git status --porcelain)" ]]; then
+              echo "Refusing deploy: working tree is dirty. Commit, stash, or clean on the host first." >&2
+              git status --porcelain >&2
+              exit 1
+            fi
+            git fetch origin
+            git rev-parse --verify "${TARGET_SHA}^{commit}" >/dev/null
+            git checkout --detach "${TARGET_SHA}"
             export KAGENT_CLI="${KAGENT_CLI_REMOTE:-$HOME/bin/kagent-linux-amd64}"
             ./scripts/ci-cloud-deploy.sh "${TARGET_SHA}" "${KUBE_CONTEXT}"
