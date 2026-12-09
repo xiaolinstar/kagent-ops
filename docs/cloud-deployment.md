@@ -126,17 +126,22 @@ ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:13180:127.0.0.1:13180 \
 
 ### GitHub Actions 云端部署
 
-设计与实现见 [github-actions-cloud-deploy-design](superpowers/specs/2026-12-09-github-actions-cloud-deploy-design.md) 与 [plan](superpowers/plans/2026-12-09-github-actions-cloud-deploy.md)。Workflow：`.github/workflows/cloud-deploy.yml`（`workflow_dispatch` + `push` `main`）；云机 `git fetch`/`checkout` 固定 SHA 后执行 `just ci-cloud-deploy` / `scripts/ci-cloud-deploy.sh`（脏工作树拒绝部署；不自动 wipe；不含模型 smoke）。
+设计与实现见 [github-actions-cloud-deploy-design](superpowers/specs/2026-12-09-github-actions-cloud-deploy-design.md) 与 [plan](superpowers/plans/2026-12-09-github-actions-cloud-deploy.md)。Workflow：`.github/workflows/cloud-deploy.yml`（`workflow_dispatch` + `push` `main`）；云机 `git fetch`/`checkout` 固定 SHA 后执行 `just ci-cloud-deploy`（脏工作树拒绝；不 wipe；不含模型 smoke）。
 
-在仓库 Settings → Secrets 配置：
+L2 对齐 dev-standards（ADR-0009 **platform** / 仓库级 `SERVER_*`）。键名与同步见 [docs/env/README.md](env/README.md)。
 
-| Secret | 用途 |
-| --- | --- |
-| `CLOUD_SSH_HOST` | 云机主机名或 IP |
-| `CLOUD_SSH_USER` | SSH 用户 |
-| `CLOUD_SSH_KEY` | 私钥全文 |
-| `CLOUD_SSH_KNOWN_HOSTS` | `ssh-keyscan` 得到的 known_hosts 行 |
-| `CLOUD_REPO_DIR` | 可选；相对 `$HOME` 或绝对路径，默认 `AgentProjects/kagent-ops` |
-| `CLOUD_KAGENT_CLI` | 可选；默认 `$HOME/bin/kagent-linux-amd64` |
+```bash
+~/AgentProjects/dev-standards/scripts/sync.sh env init-github-env --project kagent-ops
+# 编辑 ~/.config/xiaolinstar/kagent-ops/github/{variables,secrets}.env
+~/AgentProjects/dev-standards/scripts/sync.sh env sync-github --project kagent-ops --dry-run
+~/AgentProjects/dev-standards/scripts/sync.sh env sync-github --project kagent-ops
+```
 
-业务指标、整机恢复演练及值班通知继续按前述边界后置。
+| 类型 | 键 | 说明 |
+| --- | --- | --- |
+| Secret | `SERVER_HOST` / `SERVER_USER` | SSH 目标 |
+| Secret | `SERVER_SSH_KEY` | 由本地 `SERVER_SSH_KEY_FILE` 同步 |
+| Secret | `SERVER_SSH_KNOWN_HOSTS` | `ssh-keyscan -H <host>` |
+| Variable | `SERVER_REPO_DIR` / `SERVER_KAGENT_CLI` / `SERVER_KUBE_CONTEXT` | 可选 |
+
+DeepSeek 等业务密钥仍为 L3，不进 Actions。业务指标、整机恢复演练及值班通知继续后置。

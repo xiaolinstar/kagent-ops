@@ -68,9 +68,10 @@ workflow_dispatch | push main
    - 校验 `KAGENT_CLI`（默认 `$HOME/bin/kagent-linux-amd64`）  
    - `just cloud-install <context>`
 
-3. **GitHub Secrets**  
-   - `CLOUD_SSH_HOST`、`CLOUD_SSH_USER`、`CLOUD_SSH_KEY`、`CLOUD_SSH_KNOWN_HOSTS`  
-   - 可选：`CLOUD_REPO_DIR`（默认远程 `~/AgentProjects/kagent-ops`）、`CLOUD_KAGENT_CLI`
+3. **GitHub L2（dev-standards platform / `SERVER_*`）**  
+   - Secrets：`SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_SSH_KNOWN_HOSTS`  
+   - Variables（可选）：`SERVER_REPO_DIR`、`SERVER_KAGENT_CLI`、`SERVER_KUBE_CONTEXT`  
+   - 本地 IaC：`~/.config/xiaolinstar/kagent-ops/github/{variables,secrets}.env` → `sync.sh env sync-github --project kagent-ops`
 
 ## 验收标准（本设计落地后）
 

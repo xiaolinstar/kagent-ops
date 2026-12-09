@@ -9,10 +9,10 @@ on:
         type: string
         default: ""
       context:
-        description: kubectl context on the cloud host
+        description: kubectl context on the cloud host (empty = vars.SERVER_KUBE_CONTEXT or default)
         required: false
         type: string
-        default: default
+        default: ""
   push:
     branches: [main]
 
@@ -34,22 +34,35 @@ jobs:
             echo "value=${{ github.sha }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy over SSH
+      - name: Resolve kubectl context
+        id: ctx
         env:
-          SSH_HOST: ${{ secrets.CLOUD_SSH_HOST }}
-          SSH_USER: ${{ secrets.CLOUD_SSH_USER }}
-          SSH_KEY: ${{ secrets.CLOUD_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.CLOUD_SSH_KNOWN_HOSTS }}
-          REPO_DIR: ${{ secrets.CLOUD_REPO_DIR }}
-          KAGENT_CLI_REMOTE: ${{ secrets.CLOUD_KAGENT_CLI }}
-          TARGET_SHA: ${{ steps.sha.outputs.value }}
-          KUBE_CONTEXT: ${{ github.event_name == 'workflow_dispatch' && inputs.context || 'default' }}
+          INPUT_CONTEXT: ${{ github.event_name == 'workflow_dispatch' && inputs.context || '' }}
+          VAR_CONTEXT: ${{ vars.SERVER_KUBE_CONTEXT }}
         run: |
           set -euo pipefail
-          : "${SSH_HOST:?CLOUD_SSH_HOST secret required}"
-          : "${SSH_USER:?CLOUD_SSH_USER secret required}"
-          : "${SSH_KEY:?CLOUD_SSH_KEY secret required}"
-          : "${SSH_KNOWN_HOSTS:?CLOUD_SSH_KNOWN_HOSTS secret required}"
+          if [[ -n "${INPUT_CONTEXT}" ]]; then
+            echo "value=${INPUT_CONTEXT}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${VAR_CONTEXT:-default}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy over SSH
+        env:
+          SSH_HOST: ${{ secrets.SERVER_HOST }}
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
+          REPO_DIR: ${{ vars.SERVER_REPO_DIR }}
+          KAGENT_CLI_REMOTE: ${{ vars.SERVER_KAGENT_CLI }}
+          TARGET_SHA: ${{ steps.sha.outputs.value }}
+          KUBE_CONTEXT: ${{ steps.ctx.outputs.value }}
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?SERVER_HOST secret required}"
+          : "${SSH_USER:?SERVER_USER secret required}"
+          : "${SSH_KEY:?SERVER_SSH_KEY secret required}"
+          : "${SSH_KNOWN_HOSTS:?SERVER_SSH_KNOWN_HOSTS secret required}"
           repo_dir="${REPO_DIR:-AgentProjects/kagent-ops}"
           if [[ "$repo_dir" == /* ]]; then
             remote_cd="$repo_dir"
