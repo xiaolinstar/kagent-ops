@@ -78,3 +78,50 @@ kubectl -n kagent port-forward svc/kagent-controller 18083:8083 --address 127.0.
 | `kube-system` | k3s 系统组件 |
 
 弱网可 `just cache-charts`；在线以南大 OCI 为主。
+
+## 2026-12-09 云端 SSH 执行记录
+
+目标为 `xiaolin@118.145.130.183`。现场核查发现服务器已有 Kubernetes v1.37.2+k3s1 和 kagent/Substrate 1.0.1，并非空白主机，因此本次未创建集群、未执行 wipe。
+
+- Ubuntu 24.04，8 vCPU，约 16GiB 内存；根盘 40GiB，部署后可用约 16GiB。
+- 仓库从干净的 `97665d3` 快进至已验收提交 `88feef3`。通过增量 Git bundle 与已校验 Chart 缓存传输，避免依赖云机访问 GitHub/OCI 下载材料。
+- Linux amd64 CLI 摘要与 `deploy/cloud/cli.sha256` 一致，路径为 `/home/xiaolin/bin/kagent-linux-amd64`。
+- 保留既有 PostgreSQL、RustFS 数据与 DeepSeek Secret。Grafana 通过非 root 临时迁移 Pod 完成在线 SQLite 一致性备份/完整性检查，再迁移到 1Gi PVC，保留 19 个面板。临时迁移 Pod 已删除。
+- 复用原 Grafana 凭证至外部 Secret，确认账号为 admin/admin，符合当前测试环境偏好。Alertmanager 保持停用，相关无效数据源及连接告警移除。
+- 执行 `scripts/cloud-install.sh default` 成功；三个 Agent Ready，RBAC、ptrace、Prometheus 实际采集检查通过。
+- 获用户明确授权后，云端模型回答、SRE/平台 Pod 查询、Prometheus 查询全部通过严格验收，无额外工具调用。原始回执保留在云机 `.local/cloud-deploy-20261209/`，不提交 Git。
+
+本次未验证整机重启恢复、业务 metrics 或值班通知；根盘余量需要持续关注，正式扩大采集前规划磁盘容量。
+
+### 在这台已就绪的云机重复执行
+
+```bash
+ssh xiaolin@118.145.130.183
+cd ~/AgentProjects/kagent-ops
+export KAGENT_CLI="$HOME/bin/kagent-linux-amd64"
+just cloud-install default
+```
+
+该流程会协调配置并运行平台验收；模型测试另行使用 `just smoke`，需保持 Controller API 转发并取得相应运维数据外发授权。以上命令以本机已具备的 k3s/证书 API/工具为前提，不是裸机系统初始化脚本。
+
+### 从本地通过 SSH 访问（分别保持两个终端运行）
+
+```bash
+# 云端 kagent UI：http://localhost:18080/
+ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:18080:127.0.0.1:18080 \
+  xiaolin@118.145.130.183 \
+  'kubectl --context default -n kagent port-forward svc/kagent-ui 18080:8080 --address 127.0.0.1'
+
+# 云端 Grafana：http://localhost:13180/，当前测试账号 admin/admin
+ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:13180:127.0.0.1:13180 \
+  xiaolin@118.145.130.183 \
+  'kubectl --context default -n monitoring port-forward svc/monitoring-grafana 13180:80 --address 127.0.0.1'
+```
+
+端口与本地 kind 的 8080/31080 区分；隧道关闭后本地入口随之关闭，Pod 重建后需重启对应转发。不需要开放云安全组中的 kagent/Grafana 公网端口。
+
+### 本轮收口
+
+用户已完成云端页面查验并确认效果。按要求关闭本次建立的 18080/13180 SSH 隧道及对应转发进程；关闭访问隧道不会停止云端工作负载。kagent/Substrate 运行基线保持 1.0.1（配置提交 88feef3），本轮后续仅更新部署记录。
+
+下一阶段再设计 GitHub Actions；当前未添加自动部署 workflow。待规划项包括触发方式、服务器 SSH 身份、固定提交部署、并发控制与验收失败处理。业务指标、整机恢复演练及值班通知继续按前述边界后置。
