@@ -1,0 +1,71 @@
+name: cloud-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      git_sha:
+        description: Git commit SHA to deploy (empty = this workflow ref)
+        required: false
+        type: string
+        default: ""
+      context:
+        description: kubectl context on the cloud host
+        required: false
+        type: string
+        default: default
+  push:
+    branches: [main]
+
+concurrency:
+  group: cloud-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve target SHA
+        id: sha
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ inputs.git_sha }}" ]]; then
+            echo "value=${{ inputs.git_sha }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy over SSH
+        env:
+          SSH_HOST: ${{ secrets.CLOUD_SSH_HOST }}
+          SSH_USER: ${{ secrets.CLOUD_SSH_USER }}
+          SSH_KEY: ${{ secrets.CLOUD_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CLOUD_SSH_KNOWN_HOSTS }}
+          REPO_DIR: ${{ secrets.CLOUD_REPO_DIR }}
+          KAGENT_CLI_REMOTE: ${{ secrets.CLOUD_KAGENT_CLI }}
+          TARGET_SHA: ${{ steps.sha.outputs.value }}
+          KUBE_CONTEXT: ${{ github.event_name == 'workflow_dispatch' && inputs.context || 'default' }}
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?CLOUD_SSH_HOST secret required}"
+          : "${SSH_USER:?CLOUD_SSH_USER secret required}"
+          : "${SSH_KEY:?CLOUD_SSH_KEY secret required}"
+          : "${SSH_KNOWN_HOSTS:?CLOUD_SSH_KNOWN_HOSTS secret required}"
+          repo_dir="${REPO_DIR:-AgentProjects/kagent-ops}"
+          if [[ "$repo_dir" == /* ]]; then
+            remote_cd="$repo_dir"
+          else
+            remote_cd="\$HOME/${repo_dir}"
+          fi
+          umask 077
+          keyfile="$(mktemp)"
+          hostsfile="$(mktemp)"
+          trap 'rm -f "$keyfile" "$hostsfile"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$keyfile"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hostsfile"
+          # shellcheck disable=SC2029
+          ssh -i "$keyfile" \
+            -o UserKnownHostsFile="$hostsfile" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            "${SSH_USER}@${SSH_HOST}" \
+            "set -euo pipefail; cd ${remote_cd}; export KAGENT_CLI=\"${KAGENT_CLI_REMOTE:-\$HOME/bin/kagent-linux-amd64}\"; ./scripts/ci-cloud-deploy.sh $(printf '%q' "$TARGET_SHA") $(printf '%q' "$KUBE_CONTEXT")"

@@ -124,4 +124,19 @@ ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:13180:127.0.0.1:13180 \
 
 用户已完成云端页面查验并确认效果。按要求关闭本次建立的 18080/13180 SSH 隧道及对应转发进程；关闭访问隧道不会停止云端工作负载。kagent/Substrate 运行基线保持 1.0.1（配置提交 88feef3），本轮后续仅更新部署记录。
 
-下一阶段再设计 GitHub Actions；当前未添加自动部署 workflow。待规划项包括触发方式、服务器 SSH 身份、固定提交部署、并发控制与验收失败处理。业务指标、整机恢复演练及值班通知继续按前述边界后置。
+### GitHub Actions 云端部署
+
+设计与实现见 [github-actions-cloud-deploy-design](superpowers/specs/2026-12-09-github-actions-cloud-deploy-design.md) 与 [plan](superpowers/plans/2026-12-09-github-actions-cloud-deploy.md)。Workflow：`.github/workflows/cloud-deploy.yml`（`workflow_dispatch` + `push` `main`）；云机 `git fetch`/`checkout` 固定 SHA 后执行 `just ci-cloud-deploy` / `scripts/ci-cloud-deploy.sh`（脏工作树拒绝部署；不自动 wipe；不含模型 smoke）。
+
+在仓库 Settings → Secrets 配置：
+
+| Secret | 用途 |
+| --- | --- |
+| `CLOUD_SSH_HOST` | 云机主机名或 IP |
+| `CLOUD_SSH_USER` | SSH 用户 |
+| `CLOUD_SSH_KEY` | 私钥全文 |
+| `CLOUD_SSH_KNOWN_HOSTS` | `ssh-keyscan` 得到的 known_hosts 行 |
+| `CLOUD_REPO_DIR` | 可选；相对 `$HOME` 或绝对路径，默认 `AgentProjects/kagent-ops` |
+| `CLOUD_KAGENT_CLI` | 可选；默认 `$HOME/bin/kagent-linux-amd64` |
+
+业务指标、整机恢复演练及值班通知继续按前述边界后置。

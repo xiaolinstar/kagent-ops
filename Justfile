@@ -47,6 +47,10 @@ cloud-install context:
     just check-mode
     ./scripts/cloud-install.sh {{context}}
 
+# CI / SSH: checkout fixed SHA then cloud-install (dirty tree refused)
+ci-cloud-deploy sha context:
+    ./scripts/ci-cloud-deploy.sh {{sha}} {{context}}
+
 # 安装/升级 kagent 平台监控（Prometheus；不含业务 Probe）
 monitoring-platform context:
     ./scripts/monitoring-platform-install.sh {{context}}

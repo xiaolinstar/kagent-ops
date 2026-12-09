@@ -10,9 +10,10 @@
 2. [镜像拉取架构（Mirror 优先）](image-pull-architecture.md) — **当前模式真相源**  
 3. [架构](architecture.md)  
 4. 根目录 [README.md](../README.md)（本地）  
-5. [云端部署](cloud-deployment.md)（ECS / k3s 环境附录）  
+5. [云端部署](cloud-deployment.md)（ECS / k3s 环境附录；含 GitHub Actions）  
 6. [阶段 1 验收](stage1-acceptance-2026-10-26.md)  
-7. 改 Agent：[development.md](development.md)、[AGENT-CREATION-GUIDE.md](../AGENT-CREATION-GUIDE.md)
+7. [GitHub Actions 云端部署设计](superpowers/specs/2026-12-09-github-actions-cloud-deploy-design.md)  
+8. 改 Agent：[development.md](development.md)、[AGENT-CREATION-GUIDE.md](../AGENT-CREATION-GUIDE.md)
 
 协作红线：[CLAUDE.md](../CLAUDE.md)。**平台监控试点**：`just monitoring-platform <ctx>`（`kagent`/`ate-system`）；业务 drinkzen/party-helper 监控仍后置。
 
