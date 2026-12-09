@@ -95,7 +95,12 @@ jobs:
             git fetch origin
             git rev-parse --verify "${TARGET_SHA}^{commit}" >/dev/null
             git checkout --detach "${TARGET_SHA}"
-            export KAGENT_CLI="${KAGENT_CLI_REMOTE:-$HOME/bin/kagent-linux-amd64}"
+            # Ignore empty / non-absolute values (e.g. literal '$HOME/...').
+            if [[ -n "${KAGENT_CLI_REMOTE:-}" && "${KAGENT_CLI_REMOTE}" == /* ]]; then
+              export KAGENT_CLI="${KAGENT_CLI_REMOTE}"
+            else
+              export KAGENT_CLI="${HOME}/bin/kagent-linux-amd64"
+            fi
             echo "Using KAGENT_CLI=${KAGENT_CLI}"
             if [[ ! -x "${KAGENT_CLI}" ]]; then
               echo "KAGENT_CLI missing or not executable: ${KAGENT_CLI}" >&2

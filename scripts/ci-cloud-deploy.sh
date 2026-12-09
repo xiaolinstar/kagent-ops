@@ -22,5 +22,7 @@ git fetch origin
 git rev-parse --verify "${sha}^{commit}" >/dev/null
 git checkout --detach "$sha"
 
-export KAGENT_CLI="${KAGENT_CLI:-$HOME/bin/kagent-linux-amd64}"
+if [[ -z "${KAGENT_CLI:-}" || "${KAGENT_CLI}" != /* ]]; then
+  export KAGENT_CLI="${HOME}/bin/kagent-linux-amd64"
+fi
 just cloud-install "$context"
