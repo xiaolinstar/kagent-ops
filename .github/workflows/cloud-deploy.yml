@@ -47,38 +47,43 @@ jobs:
             echo "value=${VAR_CONTEXT:-default}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy over SSH
+      - name: Check SSH credentials
         env:
           SSH_HOST: ${{ secrets.SERVER_HOST }}
           SSH_USER: ${{ secrets.SERVER_USER }}
           SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
-          REPO_DIR: ${{ vars.SERVER_REPO_DIR }}
-          KAGENT_CLI_REMOTE: ${{ vars.SERVER_KAGENT_CLI }}
-          TARGET_SHA: ${{ steps.sha.outputs.value }}
-          KUBE_CONTEXT: ${{ steps.ctx.outputs.value }}
+          SSH_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
         run: |
           set -euo pipefail
           : "${SSH_HOST:?SERVER_HOST secret required}"
           : "${SSH_USER:?SERVER_USER secret required}"
-          : "${SSH_KEY:?SERVER_SSH_KEY secret required}"
-          : "${SSH_KNOWN_HOSTS:?SERVER_SSH_KNOWN_HOSTS secret required}"
-          repo_dir="${REPO_DIR:-AgentProjects/kagent-ops}"
-          if [[ "$repo_dir" == /* ]]; then
-            remote_cd="$repo_dir"
-          else
-            remote_cd="\$HOME/${repo_dir}"
+          if [[ -z "${SSH_KEY}" && -z "${SSH_PASSWORD}" ]]; then
+            echo "Provide SERVER_PASSWORD (default) or SERVER_SSH_KEY." >&2
+            exit 1
           fi
-          umask 077
-          keyfile="$(mktemp)"
-          hostsfile="$(mktemp)"
-          trap 'rm -f "$keyfile" "$hostsfile"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$keyfile"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hostsfile"
-          # shellcheck disable=SC2029
-          ssh -i "$keyfile" \
-            -o UserKnownHostsFile="$hostsfile" \
-            -o IdentitiesOnly=yes \
-            -o BatchMode=yes \
-            "${SSH_USER}@${SSH_HOST}" \
-            "set -euo pipefail; cd ${remote_cd}; export KAGENT_CLI=\"${KAGENT_CLI_REMOTE:-\$HOME/bin/kagent-linux-amd64}\"; ./scripts/ci-cloud-deploy.sh $(printf '%q' "$TARGET_SHA") $(printf '%q' "$KUBE_CONTEXT")"
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          TARGET_SHA: ${{ steps.sha.outputs.value }}
+          KUBE_CONTEXT: ${{ steps.ctx.outputs.value }}
+          REPO_DIR: ${{ vars.SERVER_REPO_DIR }}
+          KAGENT_CLI_REMOTE: ${{ vars.SERVER_KAGENT_CLI }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script_stop: true
+          command_timeout: 30m
+          envs: TARGET_SHA,KUBE_CONTEXT,REPO_DIR,KAGENT_CLI_REMOTE
+          script: |
+            set -euo pipefail
+            repo_dir="${REPO_DIR:-AgentProjects/kagent-ops}"
+            if [[ "${repo_dir}" == /* ]]; then
+              cd "${repo_dir}"
+            else
+              cd "${HOME}/${repo_dir}"
+            fi
+            export KAGENT_CLI="${KAGENT_CLI_REMOTE:-$HOME/bin/kagent-linux-amd64}"
+            ./scripts/ci-cloud-deploy.sh "${TARGET_SHA}" "${KUBE_CONTEXT}"

@@ -27,4 +27,8 @@ $EDITOR ~/.config/xiaolinstar/kagent-ops/github/secrets.env
 ~/AgentProjects/dev-standards/scripts/sync.sh env sync-github --project kagent-ops
 ```
 
-键清单见 [github/variables.env.example](github/variables.env.example) 与 [github/secrets.env.example](github/secrets.env.example)。部署说明见 [cloud-deployment.md](../cloud-deployment.md)。
+键清单见 [github/variables.env.example](github/variables.env.example) 与 [github/secrets.env.example](github/secrets.env.example)。
+
+SSH：**默认填 `SERVER_PASSWORD`**（与 xiaolin-gateway 相同）。使用密钥时再配 `SERVER_SSH_KEY_FILE`，并清空密码；`SERVER_SSH_KNOWN_HOSTS` 在密码模式下不需要。
+
+部署说明见 [cloud-deployment.md](../cloud-deployment.md)。

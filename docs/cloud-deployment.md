@@ -140,8 +140,9 @@ L2 对齐 dev-standards（ADR-0009 **platform** / 仓库级 `SERVER_*`）。键�
 | 类型 | 键 | 说明 |
 | --- | --- | --- |
 | Secret | `SERVER_HOST` / `SERVER_USER` | SSH 目标 |
-| Secret | `SERVER_SSH_KEY` | 由本地 `SERVER_SSH_KEY_FILE` 同步 |
-| Secret | `SERVER_SSH_KNOWN_HOSTS` | `ssh-keyscan -H <host>` |
+| Secret | `SERVER_PASSWORD` | **默认**（与 gateway 相同；账号密码登录） |
+| Secret | `SERVER_SSH_KEY` | 可选替代；本地用 `SERVER_SSH_KEY_FILE` 同步 |
+| Secret | `SERVER_SSH_KNOWN_HOSTS` | 可选；密码模式不需要 |
 | Variable | `SERVER_REPO_DIR` / `SERVER_KAGENT_CLI` / `SERVER_KUBE_CONTEXT` | 可选 |
 
 DeepSeek 等业务密钥仍为 L3，不进 Actions。业务指标、整机恢复演练及值班通知继续后置。

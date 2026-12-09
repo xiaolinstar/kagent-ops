@@ -69,8 +69,9 @@ workflow_dispatch | push main
    - `just cloud-install <context>`
 
 3. **GitHub L2（dev-standards platform / `SERVER_*`）**  
-   - Secrets：`SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_SSH_KNOWN_HOSTS`  
+   - Secrets：`SERVER_HOST`、`SERVER_USER` + **`SERVER_PASSWORD`（默认）或 `SERVER_SSH_KEY`**；`SERVER_SSH_KNOWN_HOSTS` 可选  
    - Variables（可选）：`SERVER_REPO_DIR`、`SERVER_KAGENT_CLI`、`SERVER_KUBE_CONTEXT`  
+   - Workflow：`appleboy/ssh-action`（与 gateway 一致）  
    - 本地 IaC：`~/.config/xiaolinstar/kagent-ops/github/{variables,secrets}.env` → `sync.sh env sync-github --project kagent-ops`
 
 ## 验收标准（本设计落地后）
