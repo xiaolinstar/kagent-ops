@@ -146,3 +146,18 @@ L2 对齐 dev-standards（ADR-0009 **platform** / 仓库级 `SERVER_*`）。键�
 | Variable | `SERVER_REPO_DIR` / `SERVER_KAGENT_CLI` / `SERVER_KUBE_CONTEXT` | 可选 |
 
 DeepSeek 等业务密钥仍为 L3，不进 Actions。业务指标、整机恢复演练及值班通知继续后置。
+
+## 部署前检查门禁（2026-12-10）
+
+`cloud-deploy` 先运行独立的 check job，通过后 deploy job 才读取 SSH 凭证并连接服务器。手动 SHA 经环境变量传入，必须为完整的 40 位十六进制提交 ID；context 禁止换行/选项注入及本地集群名称。SSH 入口也重复校验提交格式和实际解析结果。
+
+检查代码来自 workflow 本身的版本，待部署内容单独 checkout，因此仍可验证并回退到早于 ci-check.sh 的历史提交。门禁执行 Shell/Ruby 语法、镜像模式、回归测试、业务配置渲染及固定版本 Helm 渲染；GitHub runner 通过官方公共仓获取验证用 Chart，不改变云端的镜像/Chart 源策略。运行入口：`just check-ci`。
+
+## 分阶段业务验收与演练
+
+- `just check-business-health default`：仅验收五个健康目标，明确不代表业务 metrics 已接入。
+- `just check-business default`：完整业务指标验收；没有 metrics 入口时仍返回 2，不误报完成。
+- `just check-backup-restore default`：源运维 PostgreSQL 只读逻辑备份，在无 Service、无账号挂载、网络隔离的临时数据库中恢复，按备份 COPY 数据核对表行数并清理临时 namespace。备份包含平台内部数据，保留在云机私有 `.local/recovery/`，不打印、不提交 Git。已实测恢复 2 个数据库、41 张数据表。
+- `just check-alerts default`：在 kagent 中仅创建两个受限的 `ops-drill-*` 临时 Pod，验证真实 OOM/重启规则触发及删除后恢复。测试会暂时产生预期告警，Alertmanager 仍保持停用，不修改任何已有业务 Pod。
+
+上述逻辑恢复不覆盖 RustFS、Kubernetes 身份池和整机恢复。整机重启目前因 SSH 用户没有非交互 sudo 权限而未执行，需独立的维护权限及停机安排。恢复演练保留原始 postgres bootstrap 身份以兼容 PostgreSQL 18 的 GRANTED BY/ADMIN OPTION 语义，原始角色备份不含角色密码且保持不变。

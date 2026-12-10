@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 
 sha="${1:?Usage: scripts/ci-cloud-deploy.sh <git-sha> <context>}"
 context="${2:?Usage: scripts/ci-cloud-deploy.sh <git-sha> <context>}"
+[[ "$sha" =~ ^[0-9a-fA-F]{40}$ ]] || { echo 'Expected a full 40-character commit SHA.' >&2; exit 1; }
+sha="$(printf '%s' "$sha" | tr 'A-F' 'a-f')"
+[[ "$context" =~ ^[A-Za-z0-9][A-Za-z0-9_.:/@-]*$ ]] || { echo 'Invalid kubectl context.' >&2; exit 1; }
 case "$context" in kind-kagent|docker-desktop)
   echo "Select the dedicated ECS/k3s context." >&2
   exit 1
@@ -19,7 +22,8 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 
 git fetch origin
-git rev-parse --verify "${sha}^{commit}" >/dev/null
+resolved="$(git rev-parse --verify "${sha}^{commit}")"
+[[ "$resolved" == "$sha" ]] || { echo "Commit SHA mismatch" >&2; exit 1; }
 git checkout --detach "$sha"
 
 if [[ -z "${KAGENT_CLI:-}" || "${KAGENT_CLI}" != /* ]]; then

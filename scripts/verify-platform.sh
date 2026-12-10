@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 context="${1:?Usage: scripts/verify-platform.sh <context> [business-profile]}"
+case "${3:-}" in ''|--health-only) ;; *) echo 'Unsupported verification mode' >&2; exit 2;; esac
+if [[ "${3:-}" == --health-only && -z "${2:-}" ]]; then echo 'Health-only requires a business profile' >&2; exit 2; fi
 python_bin="${PYTHON_BIN:-python3}"
 if ! "$python_bin" --version >/dev/null 2>&1; then
   python_bin=/usr/bin/python3
@@ -32,6 +34,7 @@ if [[ -n "${2:-}" ]]; then
   ruby scripts/render-business-monitoring.rb "$2" "$work/business"
   checks+=(--business-expected "$work/business/expected.json")
 fi
+[[ "${3:-}" != --health-only ]] || checks+=(--health-only)
 ready=false
 for ((attempt=0; attempt<12; attempt++)); do
   if "$python_bin" scripts/check-prometheus.py "http://127.0.0.1:$port" ${checks[@]+"${checks[@]}"} > "$work/result.log" 2>&1; then

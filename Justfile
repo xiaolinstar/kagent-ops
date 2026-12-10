@@ -81,5 +81,17 @@ check-platform context:
 check-business context profile="kagent-config/business/tencent.yaml":
     ./scripts/verify-platform.sh {{context}} {{profile}}
 
+check-business-health context profile="kagent-config/business/tencent.yaml":
+    ./scripts/verify-platform.sh {{context}} {{profile}} --health-only
+
+check-ci:
+    ./scripts/ci-check.sh
+
+check-backup-restore context:
+    ./scripts/verify-backup-restore.py {{context}}
+
+check-alerts context:
+    ./scripts/verify-alert-drill.py {{context}}
+
 cache-monitoring dest="artifacts/helm":
     ./scripts/cache-monitoring-chart.sh {{dest}}

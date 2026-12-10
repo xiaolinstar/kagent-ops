@@ -8,7 +8,10 @@ import urllib.request
 parser = argparse.ArgumentParser()
 parser.add_argument('url')
 parser.add_argument('--business-expected')
+parser.add_argument('--health-only', action='store_true')
 args = parser.parse_args()
+if args.health_only and not args.business_expected:
+    parser.error('--health-only requires --business-expected')
 
 def request(path, params=None):
     suffix = '?' + urllib.parse.urlencode(params) if params else ''
@@ -41,6 +44,9 @@ if args.business_expected:
         if len(matches) != 1 or matches[0]['health'] != 'up':
             raise RuntimeError('Missing or unhealthy probe scrape: ' + endpoint)
         query('probe_success{job="business-health",instance=' + json.dumps(endpoint) + '}')
+    if args.health_only:
+        print('PASS: business health targets (private metrics not included)')
+        raise SystemExit(0)
     for job in expected['metrics_jobs']:
         matches = [t for t in targets if t.get('labels', {}).get('job') == job]
         if not matches or any(t['health'] != 'up' for t in matches):

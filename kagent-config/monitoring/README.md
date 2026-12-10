@@ -17,3 +17,5 @@ Alertmanager 暂不启用。同步关闭对应 Grafana 数据源和 Alertmanager
 本地访问：运行 just grafana，然后打开 http://localhost:31080/，使用 admin/admin 登录。
 
 2026-12-07 已完成存量数据迁移：迁移前导出 19 个面板并对停止写入的 SQLite 数据进行备份与完整性检查；新 PVC 恢复后，通过临时测试面板验证真实 Pod 替换仍保留数据库内容，测试面板随后删除。最终 19 个自动面板、0 个手工面板，Grafana 经 Prometheus 查询实际指标正常。备份及验收结果保存在 .local/grafana-migration-20261207/（不提交 Git）。
+
+业务健康与私网指标分开验收：just check-business-health <context> 只检查健康探测；just check-business <context> 仍要求实际接入业务 metrics，未配置时返回 2。五个公网健康探测从运维集群执行，不改变业务服务配置。party-helper realtime 的内部 /metrics 已只读确认可用；drinkzen API 的 /metrics 当前返回 404，不得编造指标地址启用。
