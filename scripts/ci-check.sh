@@ -16,6 +16,13 @@ just --list >/dev/null
 "$python_bin" -m unittest discover -s tests -p 'test_*.py'
 bash tests/test_chart_selection.sh
 ruby tests/test_business_profile.rb
+if [[ -f tests/test_prometheus_rules.rb ]]; then
+  if [[ "${PROMTOOL_DOCKER:-}" == 1 ]] || command -v "${PROMTOOL:-promtool}" >/dev/null 2>&1; then
+    ruby tests/test_prometheus_rules.rb
+  else
+    echo 'NOTE: promtool unavailable locally; CI executes the real Prometheus regression in Docker.'
+  fi
+fi
 ruby scripts/render-business-monitoring.rb kagent-config/business/tencent.yaml "$work/business"
 
 # Validation runs on GitHub-hosted runners; use official public chart sources.

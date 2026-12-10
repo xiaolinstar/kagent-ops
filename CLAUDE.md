@@ -2,6 +2,8 @@
 
 本仓库是 kagent 的部署和运维配置仓库，不是上游源码。概念与依赖总览见 `docs/overview.md`。
 
+- 操作边界：本项目仅管理 kagent、运维侧可观测组件与采集配置。不得直接修改或干预 drinkzen、party-helper 等业务项目及其主机授权、部署、网络或应用代码；业务侧前置要求应列举或生成交接提示词，由对应项目执行。本项目不再通过业务机 SSH 实施采集通道。
+
 - 当前基线：kagent/CRD/CLI **1.0.1**，Substrate/PodCertificate **1.0.1**。
 - gVisor 过渡基线：安装后强制 **`platform=ptrace`**（WSL/ECS 上 systrap 假 OOM；无需 `/dev/kvm`）。见 `docs/todo-upstream-gvisor-platform.md`；`just gvisor-ptrace` 可重打补丁。上游修好 systrap 后改回默认。
 - 本地目标 context：kind-kagent；云端 / 本机 WSL 为独立 k3s context，见 `docs/cloud-deployment.md` 与 `deploy/cloud/`（仅环境附录）。

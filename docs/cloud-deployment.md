@@ -161,3 +161,24 @@ DeepSeek 等业务密钥仍为 L3，不进 Actions。业务指标、整机恢复
 - `just check-alerts default`：在 kagent 中仅创建两个受限的 `ops-drill-*` 临时 Pod，验证真实 OOM/重启规则触发及删除后恢复。测试会暂时产生预期告警，Alertmanager 仍保持停用，不修改任何已有业务 Pod。
 
 上述逻辑恢复不覆盖 RustFS、Kubernetes 身份池和整机恢复。整机重启目前因 SSH 用户没有非交互 sudo 权限而未执行，需独立的维护权限及停机安排。恢复演练保留原始 postgres bootstrap 身份以兼容 PostgreSQL 18 的 GRANTED BY/ADMIN OPTION 语义，原始角色备份不含角色密码且保持不变。
+
+### 重启告警恢复修正
+
+2026-12-10 实际演练已观察到 OOM 和重启风暴两条规则进入 firing，并已删除临时 Pod。但原重启规则使用 30 分钟范围向量，Pod 删除后历史计数仍会使告警残留，因而不能将告警恢复验收标为通过。
+
+本地已将重启条件与当前 kube_pod_info 按 namespace/pod 关联，避免已不存在的 Pod 继续告警。tests/test_prometheus_rules.rb 从实际生产规则生成 Prometheus 时序回归：低于阈值不匹配、存活 Pod 的重启风暴匹配、Pod 变 stale 后不再匹配。用例已在运维集群使用与现网相同的 Prometheus 3.14.0 promtool 实际执行成功，临时 Pod/ConfigMap 已清理。CI 同样执行真实时序回归。修正规则已应用运维集群；完整触发/恢复验收以云端 `.local/alert-drill/` 中 `status=passed`、`resolved=true` 的报告为准。
+
+私网指标核查结果：party-helper realtime 内部 /metrics 返回 200，包含 9 类 Prometheus 指标；drinkzen API /metrics 返回 404。业务机仅做了只读核查，尚未配置专用 SSH 采集授权、自启动通道或公开 metrics 端口。
+
+
+## 业务项目交接边界
+
+本项目只管理 kagent 与运维侧采集，不直接修改业务主机、SSH 授权、网络、Service、应用代码或业务流水线。此前业务机仅作只读核查；未添加采集公钥、未部署 SSH 常驻服务，未改动业务工作负载。后续由业务项目提供经过验收的采集入口，本项目再配置采集。
+
+### 交给 party-helper 项目的提示词
+
+> 请为独立运维集群提供只读 Prometheus 采集入口。已知 realtime 服务内部 `/metrics` 曾返回 200，包含房间数、连接数、命令耗时/次数、同步及 HTTP 失败等 9 类指标。请先核实现网版本和 Service，再设计经认证的专用采集路径，仅允许 GET /metrics，限定运维来源并限制资源消耗；不要将整个 realtime 服务直接公开，不在报告中输出 Secret、玩家数据或高基数用户标识。请在本项目内完成所需的代码/部署/网络变更和测试。交付采集 URL、TLS/认证要求、需要在运维侧创建的 Secret 名称与键名（不含值）、标签语义、验证证据和回滚方法。两个集群存在重叠 Pod 网段，不要直接要求使用 Pod IP。认证凭证由批准的 Secret 管理流程交接。
+
+### 交给 drinkzen 项目的提示词
+
+> 当前 API `/metrics` 返回 404。请在 drinkzen 项目内新增只读 Prometheus 指标能力并验证，先覆盖请求量、错误数、请求耗时和进程基本指标。对路径做模板化聚合，避免记录用户 ID、Token、请求体等敏感/高基数标签；明确多进程部署的聚合语义。采集入口应有认证和来源限制，与公开业务路由区分；不要直接公开数据库或容器端口。请沿用本项目的测试与发布流程，交付采集 URL、认证/TLS 要求、Secret 名称与键名（不含凭证值）、指标清单及语义、资源开销、验收证据和回滚方法。运维项目只负责后续配置采集，不代为修改业务项目。

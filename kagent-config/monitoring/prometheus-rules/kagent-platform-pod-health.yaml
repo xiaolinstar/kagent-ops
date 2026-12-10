@@ -13,7 +13,8 @@ spec:
       rules:
         - alert: KagentPlatformPodRestartBurst
           expr: |
-            increase(kube_pod_container_status_restarts_total{namespace=~"kagent|ate-system"}[30m]) > 3
+            (increase(kube_pod_container_status_restarts_total{namespace=~"kagent|ate-system"}[30m]) > 3)
+            and on(namespace, pod) kube_pod_info{namespace=~"kagent|ate-system"}
           for: 5m
           labels:
             severity: warning
