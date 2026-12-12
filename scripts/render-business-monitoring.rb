@@ -4,6 +4,7 @@ require 'yaml'
 require 'uri'
 require 'fileutils'
 require 'json'
+require_relative 'lib/business-dashboard'
 profile = YAML.load_file(ARGV.fetch(0))
 output = ARGV.fetch(1)
 cluster = profile.fetch('cluster')
@@ -17,6 +18,7 @@ end
 
 health = []
 metrics_jobs = []
+metric_secrets = []
 project_names = []
 profile.fetch('projects').each do |project|
   name = project.fetch('name')
@@ -28,11 +30,30 @@ profile.fetch('projects').each do |project|
   end
   metrics = project.fetch('metrics')
   next unless metrics.fetch('enabled')
-  uri = http_url(metrics.fetch('url'))
-  labels = {'project' => name, 'target_cluster' => cluster}
-  metrics_jobs << {'job_name' => "business-metrics-#{name}", 'scheme' => uri.scheme, 'metrics_path' => uri.path.empty? ? '/metrics' : uri.path,
+  endpoints = metrics.key?('endpoints') ? metrics.fetch('endpoints') : [metrics]
+  abort 'Enabled metrics require at least one endpoint' if endpoints.empty?
+  endpoint_names = []
+  endpoints.each do |endpoint|
+    service = endpoint['name']
+    if metrics.key?('endpoints')
+      abort 'Invalid or duplicate metrics endpoint name' unless service.is_a?(String) && service.match?(/\A[a-z0-9][a-z0-9-]*\z/) && !endpoint_names.include?(service)
+      endpoint_names << service
+    end
+    uri = http_url(endpoint.fetch('url'))
+    labels = {'project' => name, 'target_cluster' => cluster}
+    labels['service'] = service if service
+    job = {'job_name' => "business-metrics-#{name}#{service ? "-#{service}" : ''}", 'scheme' => uri.scheme, 'metrics_path' => uri.path.empty? ? '/metrics' : uri.path,
                    'scrape_interval' => '30s', 'scrape_timeout' => '10s',
+                   'follow_redirects' => false,
                    'static_configs' => [{'targets' => [uri.authority], 'labels' => labels}]}
+    if (secret = endpoint['bearer_token_secret'])
+      secret_name, key = secret.fetch('name'), secret.fetch('key')
+      abort 'Invalid bearer Secret name or key' unless secret_name.match?(/\A[a-z0-9](?:[-a-z0-9]*[a-z0-9])?\z/) && key.match?(/\A[a-zA-Z0-9_-]+\z/)
+      metric_secrets << secret_name
+      job['authorization'] = {'type' => 'Bearer', 'credentials_file' => "/etc/prometheus/secrets/#{secret_name}/#{key}"}
+    end
+    metrics_jobs << job
+  end
 end
 abort 'No health targets configured' if health.empty?
 health_job = {'job_name' => 'business-health', 'metrics_path' => '/probe', 'params' => {'module' => ['http_health']},
@@ -64,24 +85,14 @@ resources = [
       'annotations' => {'summary' => 'Health probe failed for {{ $labels.project }}/{{ $labels.service }}'}},
      {'alert' => 'BusinessProbeExporterUnavailable', 'expr' => 'up{job="business-health"} == 0', 'for' => '2m', 'labels' => {'severity' => 'warning'}}]}]}}
 ]
-dashboard = {
-  'title' => 'Tencent Business Health', 'uid' => 'kagent-business-health', 'schemaVersion' => 39,
-  'refresh' => '30s', 'time' => {'from' => 'now-1h', 'to' => 'now'},
-  'panels' => [
-    {'id' => 1, 'title' => 'Health probe success', 'type' => 'timeseries',
-     'gridPos' => {'x' => 0, 'y' => 0, 'w' => 24, 'h' => 8},
-     'targets' => [{'expr' => 'probe_success{job="business-health"}', 'legendFormat' => '{{project}}/{{service}}'}]},
-    {'id' => 2, 'title' => 'Private metrics targets', 'type' => 'timeseries',
-     'gridPos' => {'x' => 0, 'y' => 8, 'w' => 24, 'h' => 8},
-     'targets' => [{'expr' => 'up{job=~"business-metrics-.*"}', 'legendFormat' => '{{project}} {{instance}}'}]}
-  ]
-}
+dashboard = business_dashboard(cluster)
 resources << {'apiVersion' => 'v1', 'kind' => 'ConfigMap',
               'metadata' => {'name' => 'business-health-dashboard', 'namespace' => 'monitoring', 'labels' => {'grafana_dashboard' => '1'}},
               'data' => {'business-health.json' => JSON.generate(dashboard)}}
 FileUtils.mkdir_p(output)
 File.write(File.join(output, 'resources.yaml'), resources.map { |r| YAML.dump(r) }.join)
 values = {'prometheus' => {'prometheusSpec' => {'additionalScrapeConfigs' => [health_job] + metrics_jobs}}}
+values['prometheus']['prometheusSpec']['secrets'] = metric_secrets.uniq unless metric_secrets.empty?
 File.write(File.join(output, 'values.yaml'), YAML.dump(values))
 File.write(File.join(output, 'expected.json'), JSON.pretty_generate({'health_targets' => health.flat_map { |s| s['targets'] }, 'metrics_jobs' => metrics_jobs.map { |s| s['job_name'] }}))
 puts "Rendered #{health.length} health endpoints and #{metrics_jobs.length} metrics jobs into #{output}"

@@ -75,6 +75,14 @@ smoke:
 monitoring-business context profile="kagent-config/business/tencent.yaml":
     MONITORING_BUSINESS_PROFILE={{profile}} ./scripts/monitoring-platform-install.sh {{context}}
 
+# Local-only metric credentials and loopback bridges; no business resource writes.
+monitoring-local-business:
+    /usr/bin/python3 scripts/local-business-monitoring.py start
+    MONITORING_BUSINESS_PROFILE=kagent-config/business/local.yaml ./scripts/monitoring-platform-install.sh kind-kagent
+
+monitoring-local-business-stop:
+    /usr/bin/python3 scripts/local-business-monitoring.py stop
+
 check-platform context:
     ./scripts/verify-platform.sh {{context}}
 

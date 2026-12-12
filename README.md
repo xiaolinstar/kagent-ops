@@ -1,6 +1,6 @@
 # kagent-ops：AI 运维基线配置仓
 
-**kagent 1.0.1** 的部署/运维配置（非上游源码）。**一套业务配置**覆盖本地 kind 与云端/WSL k3s；环境差异见云端附录。
+仓库版本 **v0.11.0**，见 [VERSION](VERSION) 和 [发布记录](CHANGELOG.md)。上游 **kagent 1.0.1** 的部署/运维配置（非上游源码）；本地 kind 与云端/WSL k3s 共用平台配置，业务采集使用独立环境 profile。
 
 **先读：[概念与依赖](docs/overview.md)** · [文档索引](docs/README.md)
 
@@ -42,9 +42,11 @@ just cloud-install "$KAGENT_CONTEXT"
 
 镜像加速、pause 补丁、gVisor 等见 [docs/cloud-deployment.md](docs/cloud-deployment.md)。
 
-## 本阶段不做
+## 业务观测与当前边界
 
-业务集群 Kubernetes 诊断尚待接入。平台监控使用 `just monitoring-platform`；P1 腾讯云健康探测与私网指标配置使用 `just monitoring-business`，现场连通性仍需验收。
+平台监控使用 `just monitoring-platform`。本地 party-helper API/Realtime、DrinkZen API 指标已接入，使用 `just monitoring-local-business` 恢复采集；见 [本地采集说明](docs/local-business-metrics.md)。云端使用独立 `tencent.yaml` profile，当前五个业务 HTTPS 健康目标已验收，生产业务 metrics 仍待认证凭据交付和接入验收，不能复用本地地址或 Token。
+
+业务集群 Kubernetes 诊断、日志、Grafana MCP 和通知继续后置。Agent 查询边界与改进顺序见 [指标审查](docs/metrics-audit-2026-12-12.md)。
 
 镜像拉取架构见 [image-pull-architecture.md](docs/image-pull-architecture.md)。
 

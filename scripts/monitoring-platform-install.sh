@@ -17,10 +17,14 @@ CHART_VERSION="$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("version")' 
 RELEASE="monitoring"
 NS="monitoring"
 
+cd "$ROOT"
+# Reject environment-specific profiles before any monitoring changes.
+check_profile_context() {
+  ruby -ryaml -e 'expected=YAML.load_file(ARGV[0])["monitoring_context"]; abort "Business profile requires context #{expected}" if expected && expected != ARGV[1]' "$1" "$CONTEXT"
+}
+[[ -z "${MONITORING_BUSINESS_PROFILE:-}" ]] || check_profile_context "$MONITORING_BUSINESS_PROFILE"
 kubectl --context "${CONTEXT}" get ns "${NS}" >/dev/null 2>&1 || \
   kubectl --context "${CONTEXT}" create namespace "${NS}"
-
-cd "$ROOT"
 if [[ -n "${MONITORING_CHART:-}" ]]; then
   [[ -f "$MONITORING_CHART" ]] || { echo "MONITORING_CHART does not exist" >&2; exit 1; }
   chart_ref="$MONITORING_CHART"
@@ -63,6 +67,7 @@ if [[ -z "$profile" ]]; then
   fi
 fi
 if [[ -n "$profile" ]]; then
+  check_profile_context "$profile"
   ruby scripts/render-business-monitoring.rb "$profile" "$work/business"
   business_values=(-f "$work/business/values.yaml")
 fi

@@ -25,5 +25,33 @@ Dir.mktmpdir do |directory|
   profile['projects'][0]['metrics']['url'] = nil
   _, _, status = render.call(profile)
   abort 'Accepted enabled metrics without an endpoint' if status.success?
+
+  local = YAML.load_file('kagent-config/business/local.yaml')
+  _, error, status = render.call(local)
+  abort error unless status.success?
+  spec = YAML.load_file(File.join(output, 'values.yaml')).dig('prometheus', 'prometheusSpec')
+  jobs = spec['additionalScrapeConfigs'].reject { |job| job['job_name'] == 'business-health' }
+  abort 'Expected all three local metric endpoints' unless jobs.map { |job| job['job_name'] }.sort == %w[business-metrics-drinkzen-api business-metrics-party-helper-api business-metrics-party-helper-realtime]
+  abort 'Missing distinct Secret mounts' unless spec['secrets'].sort == %w[drinkzen-api-metrics party-helper-api-metrics party-helper-realtime-metrics]
+  abort 'Lost project/service labels or credentials file' unless jobs.all? { |job| job['static_configs'][0]['labels']['service'] && job.dig('authorization', 'credentials_file').start_with?('/etc/prometheus/secrets/') && job['follow_redirects'] == false }
+  resources = YAML.load_stream(File.read(File.join(output, 'resources.yaml')))
+  dashboard = JSON.parse(resources.find { |item| item.dig('metadata', 'name') == 'business-health-dashboard' }.fetch('data').fetch('business-health.json'))
+  abort 'Dashboard lost mixed visualizations' unless %w[stat timeseries table piechart bargauge].all? { |type| dashboard['panels'].any? { |panel| panel['type'] == type } }
+  dashboard['panels'].select { |panel| (4..8).include?(panel['id']) }.each do |panel|
+    abort 'Business HTTP panel includes health probes' unless panel['targets'].all? { |target| target['expr'].include?('path!~"/healthz|/readyz|/metrics|/online/metrics"') }
+  end
+  p95 = dashboard['panels'].find { |panel| panel['id'] == 7 }['targets'][0]['expr']
+  abort 'Idle traffic can be presented as a valid P95' unless p95.include?('and on (project, service)')
+  endpoint = local['projects'][0]['metrics']['endpoints'][0]
+  endpoint['bearer_token_secret']['key'] = '../token'
+  _, _, status = render.call(local)
+  abort 'Accepted credentials file path traversal' if status.success?
+  endpoint['bearer_token_secret']['key'] = 'token'
+  local['projects'][0]['metrics']['endpoints'] << endpoint.dup
+  _, _, status = render.call(local)
+  abort 'Accepted duplicate metric job names' if status.success?
+  local['projects'][0]['metrics']['endpoints'] = []
+  _, _, status = render.call(local)
+  abort 'Accepted enabled metrics without targets' if status.success?
 end
-puts 'PASS: business profile rendering and missing-endpoint rejection'
+puts 'PASS: cloud compatibility, three local metric jobs, Secret mounts and invalid-input rejection'

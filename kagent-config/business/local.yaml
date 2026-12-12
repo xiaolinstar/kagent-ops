@@ -1,0 +1,30 @@
+# Local Docker Desktop business services -> dedicated kind-kagent monitoring.
+# macOS Docker Desktop host gateway; port-forwards bind ONLY 127.0.0.1.
+# Start/sync with `just monitoring-local-business`; never apply this profile to cloud.
+monitoring_context: kind-kagent
+cluster: local-business
+blackbox_image: quay.io/prometheus/blackbox-exporter:v0.27.0
+projects:
+  - name: party-helper
+    health:
+      - name: api
+        url: http://192.168.65.254:18121/healthz
+    metrics:
+      enabled: true
+      endpoints:
+        - name: api
+          url: http://192.168.65.254:18121/metrics
+          bearer_token_secret: {name: party-helper-api-metrics, key: token}
+        - name: realtime
+          url: http://192.168.65.254:18124/online/metrics
+          bearer_token_secret: {name: party-helper-realtime-metrics, key: token}
+  - name: drinkzen
+    health:
+      - name: api
+        url: http://192.168.65.254:18111/healthz
+    metrics:
+      enabled: true
+      endpoints:
+        - name: api
+          url: http://192.168.65.254:18111/metrics
+          bearer_token_secret: {name: drinkzen-api-metrics, key: token}
