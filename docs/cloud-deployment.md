@@ -182,3 +182,15 @@ DeepSeek 等业务密钥仍为 L3，不进 Actions。业务指标、整机恢复
 ### 交给 drinkzen 项目的提示词
 
 > 当前 API `/metrics` 返回 404。请在 drinkzen 项目内新增只读 Prometheus 指标能力并验证，先覆盖请求量、错误数、请求耗时和进程基本指标。对路径做模板化聚合，避免记录用户 ID、Token、请求体等敏感/高基数标签；明确多进程部署的聚合语义。采集入口应有认证和来源限制，与公开业务路由区分；不要直接公开数据库或容器端口。请沿用本项目的测试与发布流程，交付采集 URL、认证/TLS 要求、Secret 名称与键名（不含凭证值）、指标清单及语义、资源开销、验收证据和回滚方法。运维项目只负责后续配置采集，不代为修改业务项目。
+
+## 2026-12-14 生产业务指标凭据接入
+
+用户通过本机 Git 忽略的 `.local/production-metrics/{party-helper-api,party-helper-realtime,drinkzen-api}.token` 交接生产 Token，文件权限为 0600。推荐文件只存 Token 原文；本次已有 `METRICS_TOKEN=...` / `DRINKZEN_METRICS_TOKEN=...` 形式，由同步程序仅提取变量值，不把变量名或 Bearer 前缀存入 Secret。该目录用于临时交接，不会自动同步或自动轮换；验收后可按需清理，后续轮换仍须同步更新业务方与运维 Secret。
+
+同步仅通过 SSH 加密标准输入将凭据传入 `xiaolin@118.145.130.183`，不经命令参数、Git、Actions 输入或聊天输出。运维侧仅写入 `default/monitoring` 的三个 Opaque Secret：`party-helper-api-metrics`、`party-helper-realtime-metrics`、`drinkzen-api-metrics`，统一键名 `token`；不复制其他业务凭据，也不修改业务代码或部署。
+
+三个生产 HTTPS 入口分别为 `https://api.wodi.games/metrics`、`https://wodi.games/online/metrics`、`https://api.drinkzen.cn/metrics`。本次均已携对应 Token 验证 HTTP 200 和预期指标名称，保持 TLS 证书验证并拒绝重定向。当前 `tencent.yaml` 启用三个任务，抓取间隔 30 秒，通过 Secret 挂载文件注入认证。
+
+运维机安装使用私有 `.local/production-metrics/profile.yaml`，安装器把无凭据的 profile 持久化到 `monitoring/kagent-business-profile`，后续常规升级会复用。仓库中的同等配置位于 `kagent-config/business/tencent.yaml`。生产 Token 不会因为 Git clone、push 或镜像发布而被复制。
+
+验收入口：`./scripts/verify-platform.sh default .local/production-metrics/profile.yaml`。它检查真实 target 的 up 与正数 scrape_samples_scraped；仅宿主机 GET 200 不算采集接入完成。本次不包含外部模型业务数据推理、Grafana MCP 或日志接入。

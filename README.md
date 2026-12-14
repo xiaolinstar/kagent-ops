@@ -44,7 +44,7 @@ just cloud-install "$KAGENT_CONTEXT"
 
 ## 业务观测与当前边界
 
-平台监控使用 `just monitoring-platform`。本地 party-helper API/Realtime、DrinkZen API 指标已接入，使用 `just monitoring-local-business` 恢复采集；见 [本地采集说明](docs/local-business-metrics.md)。云端使用独立 `tencent.yaml` profile，当前五个业务 HTTPS 健康目标已验收，生产业务 metrics 仍待认证凭据交付和接入验收，不能复用本地地址或 Token。
+平台监控使用 `just monitoring-platform`。本地 party-helper API/Realtime、DrinkZen API 指标已接入，使用 `just monitoring-local-business` 恢复采集；见 [本地采集说明](docs/local-business-metrics.md)。云端使用独立 `tencent.yaml` profile，配置五个业务 HTTPS 健康目标与三个生产指标任务；生产凭据通过专用 Secret 注入，不能复用本地地址或 Token。
 
 业务集群 Kubernetes 诊断、日志、Grafana MCP 和通知继续后置。Agent 查询边界与改进顺序见 [指标审查](docs/metrics-audit-2026-12-12.md)。
 

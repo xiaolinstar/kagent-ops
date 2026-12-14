@@ -14,6 +14,12 @@ Dir.mktmpdir do |directory|
   end
   _, error, status = render.call(profile)
   abort error unless status.success?
+  production = JSON.parse(File.read(File.join(output, 'expected.json')))
+  abort 'Expected 5 production health targets and 3 metrics jobs' unless production['health_targets'].size == 5 && production['metrics_jobs'].size == 3
+  # Keep coverage for health-only profiles used before credential handoff.
+  profile['projects'].each { |project| project['metrics'] = {'enabled' => false, 'url' => nil} }
+  _, error, status = render.call(profile)
+  abort error unless status.success?
   expected = JSON.parse(File.read(File.join(output, 'expected.json')))
   abort 'Expected 5 health targets, no fabricated metrics' unless expected['health_targets'].size == 5 && expected['metrics_jobs'].empty?
   profile['projects'][0]['metrics'] = {'enabled' => true, 'url' => 'http://10.0.0.10:8080/metrics'}
