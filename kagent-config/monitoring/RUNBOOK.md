@@ -119,8 +119,8 @@ kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 909
 # 查询：ALERTS 或访问 /alerts 页面
 
 # 6. Grafana Dashboard
-kubectl port-forward -n monitoring svc/monitoring-grafana 31080:80
-# http://grafana.kagent.localhost:31080（admin/admin）→ Business 目录 → Business Services Overview
+kubectl port-forward -n monitoring svc/monitoring-grafana 8081:80
+# http://grafana.kagent.localhost:8081（admin/admin）→ Business 目录 → Business Services Overview
 ```
 
 ## 🔍 常用 PromQL

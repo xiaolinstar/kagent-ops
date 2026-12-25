@@ -53,7 +53,7 @@ grafana:
     type: ClusterIP
   grafana.ini:
     server:
-      root_url: http://localhost:31080
+      root_url: http://localhost:8081
     auth.anonymous:
       enabled: false
       org_role: Viewer

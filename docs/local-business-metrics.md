@@ -33,8 +33,8 @@ just monitoring-local-business-stop
 ## 查看与验收
 
 ```bash
-just grafana kind-kagent
-# http://127.0.0.1:31080 ，本地账号 admin/admin
+just grafana
+# http://127.0.0.1:8081 ，本地账号 admin/admin
 ```
 
 Grafana 的 `Business Health (local-business)` 使用状态卡、趋势图、环形图、条形图及明细表，共 14 个面板（含说明）。展示健康探针、采集状态和样本数、业务 API QPS/P95/状态分布、Realtime 房间/连接与反馈数，以及进程内存。面板由仓库渲染为 ConfigMap，Grafana sidecar 自动加载，无需手动创建。

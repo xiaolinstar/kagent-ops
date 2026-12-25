@@ -118,7 +118,7 @@ ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:13180:127.0.0.1:13180 \
   'kubectl --context default -n monitoring port-forward svc/monitoring-grafana 13180:80 --address 127.0.0.1'
 ```
 
-端口与本地 kind 的 8080/31080 区分；隧道关闭后本地入口随之关闭，Pod 重建后需重启对应转发。不需要开放云安全组中的 kagent/Grafana 公网端口。
+端口与本地 kind 的 8080/8081 区分；隧道关闭后本地入口随之关闭，Pod 重建后需重启对应转发。不需要开放云安全组中的 kagent/Grafana 公网端口。
 
 ### 本轮收口
 

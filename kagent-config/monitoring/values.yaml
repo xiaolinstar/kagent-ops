@@ -65,7 +65,7 @@ prometheus:
 grafana:
   enabled: true
   
-  # 访问方式：ClusterIP，本地通过 kubectl port-forward 访问（端口 31080）
+  # 访问方式：ClusterIP，本地通过 kubectl port-forward 访问（端口 8081）
   service:
     type: ClusterIP
   
@@ -88,7 +88,7 @@ grafana:
   # Grafana 配置
   grafana.ini:
     server:
-      root_url: http://localhost:31080
+      root_url: http://localhost:8081
     auth.anonymous:
       enabled: true
       org_role: Viewer

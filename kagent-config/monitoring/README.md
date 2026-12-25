@@ -14,7 +14,7 @@ Grafana 的部署和默认面板均由 YAML/Helm 定义。面板通过带 grafan
 
 Alertmanager 暂不启用。同步关闭对应 Grafana 数据源和 Alertmanager 专属规则、PrometheusNotConnectedToAlertmanagers 告警；平台重启/OOM 等规则仍保留。Watchdog 是默认的持续心跳规则，不代表平台故障；规则评估遗漏等实际监控问题未被一并屏蔽。
 
-本地访问：运行 just grafana，然后打开 http://localhost:31080/，使用 admin/admin 登录。
+访问：运行 just grafana（默认 context 为 default，可用 just grafana <context> 覆盖），然后打开 http://localhost:8081/，使用 admin/admin 登录。
 
 2026-12-07 已完成存量数据迁移：迁移前导出 19 个面板并对停止写入的 SQLite 数据进行备份与完整性检查；新 PVC 恢复后，通过临时测试面板验证真实 Pod 替换仍保留数据库内容，测试面板随后删除。最终 19 个自动面板、0 个手工面板，Grafana 经 Prometheus 查询实际指标正常。备份及验收结果保存在 .local/grafana-migration-20261207/（不提交 Git）。
 

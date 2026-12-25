@@ -55,9 +55,9 @@ ci-cloud-deploy sha context:
 monitoring-platform context:
     ./scripts/monitoring-platform-install.sh {{context}}
 
-# Grafana local access: http://localhost:31080 (local default admin/admin)
-grafana context="kind-kagent":
-    kubectl --context "{{context}}" -n monitoring port-forward svc/monitoring-grafana 31080:80 --address 127.0.0.1
+# Grafana access: http://localhost:8081 (default admin/admin)
+grafana context="default":
+    kubectl --context "{{context}}" -n monitoring port-forward svc/monitoring-grafana 8081:80 --address 127.0.0.1
 
 # Re-apply runsc --platform=ptrace if ate-controller reconciled the worker patch away
 gvisor-ptrace:
